@@ -33,7 +33,12 @@ Status: `point_to_point`, `loop`, `out_and_back`, `charging` and `POST /reach` i
                                     //   "efficient": least energy, for the ride to a charger on a
                                     //   low battery (ADR-034). "efficient" defaults
                                     //   soc_min_arrival to 0 and plans no stops on the way.
-  "turnaround": [-116.60, 33.08],   // out_and_back: optional; else chosen from distance_m
+  "turnaround": [-116.60, 33.08],   // out_and_back: optional; else chosen from distance_m.
+                                    //   Naming one is "Julian and back" (ADR-048): the place is
+                                    //   the whole brief, so distance_m, duration_s, heading_deg
+                                    //   and seed are cleared before the request is hashed — send
+                                    //   them and they are ignored, not honoured. The return leg
+                                    //   avoids a corridor around the outbound one either way.
   "distance_m": 150000,             // loop, out_and_back (total, both legs): 20 000 – 500 000
   "duration_s": 7200,               // loop, out_and_back: time budget instead of distance_m
                                     //   (1800 – 28800); see "budget" in the response
@@ -90,7 +95,11 @@ Response (200):
     "candidates": 16, "failed": 6, "requested_m": 112500
   },
   "out_and_back": {                  // out_and_back mode only
-    "target_m": 150000, "turnaround": [lon, lat], "heading_deg": 315,
+    "target_m": 150000,              // absent when the rider named the turnaround (ADR-048):
+                                     //   the place was the target. A client can tell the two
+                                     //   kinds of out-and-back apart by this, including for a
+                                     //   ride re-read from disk.
+    "turnaround": [lon, lat], "heading_deg": 315,
     "out_km": 62.2, "back_km": 96.9, "shared_km": 2.7,   // shared: return within 300 m of the outbound
     "score": 0.214, "candidates": 9, "failed": 5
   },

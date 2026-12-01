@@ -347,3 +347,73 @@ final class NoStopsGPXProtocol: URLProtocol, @unchecked Sendable {
     #expect(DemoRides.request(for: pv, twistiness: 0.5, charging: nil, vehicle: nil).turnaround
             == pv.turnaround)
 }
+
+// MARK: - Out and back to a named place (ADR-048)
+
+@MainActor @Test func namingTheTurnaroundReplacesTheDistanceBudget() throws {
+    let p = Planner()
+    p.start = StartPoint(name: "Clairemont", coordinate: [-117.2116, 32.867].coordinate)
+    p.mode = .outAndBack
+    p.distanceKm = 200
+    p.heading = .east
+
+    // Without a place it is still "ride 200 km somewhere east".
+    let budgeted = try #require(p.request(seed: 5))
+    #expect(budgeted.turnaround == nil)
+    #expect(budgeted.distanceM == 200_000 && budgeted.headingDeg == 90 && budgeted.seed == 5)
+
+    p.destination = StartPoint(name: "Julian", coordinate: [-116.6017, 33.0786].coordinate)
+    let named = try #require(p.request(seed: 5))
+    #expect(named.turnaround == [-116.6017, 33.0786])
+    // The server clears all three when a turnaround is given, before it hashes the cache key.
+    // Sending them anyway would be noise, and a client that believed they mattered would be wrong.
+    #expect(named.distanceM == nil && named.durationS == nil)
+    #expect(named.headingDeg == nil && named.seed == nil, "the place is the whole brief")
+
+    let json = try #require(try JSONSerialization.jsonObject(
+        with: SerpentineAPI.encoder().encode(named)) as? [String: Any])
+    #expect(json["turnaround"] as? [Double] == [-116.6017, 33.0786])
+    #expect(json["distance_m"] == nil && json["heading_deg"] == nil && json["seed"] == nil,
+            "omitted, not null")
+
+    // A time budget is no more relevant than a distance one.
+    p.budget = .time
+    #expect(p.request(seed: 1)?.durationS == nil)
+}
+
+@MainActor @Test func theTurnaroundIsOnlySentForOutAndBack() throws {
+    let p = Planner()
+    p.start = StartPoint(name: "Clairemont", coordinate: [-117.2116, 32.867].coordinate)
+    p.destination = StartPoint(name: "Julian", coordinate: [-116.6017, 33.0786].coordinate)
+
+    // The same property feeds both modes so switching keeps the place, but each sends its own
+    // field: a loop has no far end, and A-to-B ends there rather than turning round.
+    p.mode = .loop
+    let loop = try #require(p.request(seed: 1))
+    #expect(loop.turnaround == nil && loop.end == nil && loop.distanceM != nil)
+
+    p.mode = .pointToPoint
+    let ab = try #require(p.request(seed: 1))
+    #expect(ab.turnaround == nil && ab.end == [-116.6017, 33.0786])
+
+    p.mode = .outAndBack
+    let ob = try #require(p.request(seed: 1))
+    #expect(ob.turnaround == [-116.6017, 33.0786] && ob.end == nil)
+}
+
+@MainActor @Test func anotherOneIsOfferedOnlyWhenItCanDiffer() {
+    let p = Planner()
+    p.start = StartPoint(name: "Clairemont", coordinate: [-117.2116, 32.867].coordinate)
+
+    p.mode = .loop
+    #expect(p.canPlanAnother)
+    p.mode = .outAndBack
+    #expect(p.canPlanAnother, "the server picks among eight headings")
+
+    // Each of these fixes both ends of the ride, so the seed is normalised away and a replan
+    // returns the same plan id. Offering "another" would spin and change nothing.
+    p.destination = StartPoint(name: "Julian", coordinate: [-116.6017, 33.0786].coordinate)
+    #expect(!p.canPlanAnother)
+    p.mode = .pointToPoint
+    #expect(!p.canPlanAnother)
+}

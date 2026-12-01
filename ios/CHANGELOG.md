@@ -7,6 +7,16 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
 
 ## [0.1.0]
 
+- **"Julian and back."** Out and back now takes a destination: tap **Ride somewhere and back**,
+  search for where you're going, and Serpentine finds the good roads out there and brings you home
+  a different way — avoiding the roads you've just ridden wherever there's another road to use. The
+  place sets how long the ride is, so the distance slider steps out of the way. Leave the
+  destination off and it still picks a turnaround for you from a distance or a time.
+
+  Worth knowing: planning this as "Go somewhere" with a stop at the far end gives you two separate
+  trips down the same best road. From San Diego to Julian that's about forty miles ridden twice.
+  This mode is the one that knows where you've been.
+
 - Errands, without a second app. On "Go somewhere" there's now a **Stops on the way** list: add the
   pharmacy, the ATM, the school, and Serpentine routes through them in the order you set — drag to
   reorder, because which order is right is your call and the cold shopping goes last. "Finish where
@@ -22,9 +32,6 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
   On a 132-mile loop from 90% that's two charge stops and over three hours plugged in, where the
   newer bike wants one stop and ninety minutes. Pick yours under Garage, and correct the numbers
   there if you've measured your own.
-
-- Search boxes open with the keyboard already up and the cursor in them, so there's no second tap to
-  reach the field you just asked for. Adding a bike of your own works the same way.
 
 - Search results carry the postcode now — "Rancho Palos Verdes, CA 90275" — which is often the only
   thing telling two same-named places apart. And with location switched off, distances are measured

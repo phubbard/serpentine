@@ -5,7 +5,8 @@ minimal traffic over minimum time; plans charge stops for electric bikes; genera
 rides; hands off to Apple Maps for voice navigation. Free: no subscription, no in-app purchases, no
 ads and no analytics — donation-supported (ADR-044).
 
-Plan by distance, by the time you have ("two hours on Saturday"), or A→B with a detour budget — the
+Plan by distance, by the time you have ("two hours on Saturday"), by naming where you're going
+("Julian and back", and it finds a different way home), or A→B with a detour budget — the
 quick way plus however long you'll spend on better roads. For the trips that aren't about riding
 (the helmet shop, the dealer), "just get me there" takes the freeway and still plans the charging.
 Quoted times allow for the signals, junctions and tight corners on the roads it actually picked
@@ -35,7 +36,8 @@ Apple Maps handoff; try it at
   (2064×2752), Mac (2880×1800); `upload/` holds the opaque JPEGs ASC takes
 - `ios/` — the SwiftUI app: one-tap demo rides on famous roads (ADR-043), "find a charger" when the battery is low (chargers ranked by the share
   of the pack needed to reach each, not by distance), errands on the way — up to six reorderable
-  stops that Apple Maps is actually told to stop at (ADR-047) — pause a ride mid-route and carry on
+  stops that Apple Maps is actually told to stop at (ADR-047), out and back to a place you name with
+  a different way home (ADR-048), pause a ride mid-route and carry on
   with the rest after a charging detour, saved rides (star rating, notes, when you last
   rode it — kept on the device), place search showing each match's town, postcode and distance from the
   start, GPX export carrying the whole route and the charge stops in one file (verified against a

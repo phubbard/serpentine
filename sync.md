@@ -49,7 +49,8 @@ question to [Open questions](#open-questions).
 | Feature | Apple | Android | Notes |
 |---|---|---|---|
 | Loop from a start point | ✅ | 🟡 | `POST /v1/plan` mode `loop`. Server generates and scores 16 candidates (ADR-010); the client just asks. |
-| Out-and-back, different return road | ✅ | 🟡 | mode `out_and_back` (ADR-015). |
+| Out-and-back, different return road | ✅ | 🟡 | mode `out_and_back` (ADR-015). Return leg avoids a ±300 m corridor around the outbound one. |
+| Out-and-back to a named place ("Julian and back") | ✅ | ❌ | `turnaround` on mode `out_and_back` (ADR-048). Client-side only — the server has taken it since ADR-015. Naming one clears `distance_m`, `duration_s`, `heading_deg` and `seed`, and "another one" must be hidden because the plan cannot differ. |
 | Go somewhere (A→B) with a detour budget | ✅ | 🟡 | mode `point_to_point`, `max_extra_s`. "Quickest way plus up to N minutes on better roads." |
 | "Just get me there" errand ride | ✅ | 🟡 | `style: "direct"` (ADR-031). Freeways allowed, fastest, charging still planned. |
 | Plan by distance | ✅ | 🟡 | `distance_m`, 20–500 km. |

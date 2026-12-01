@@ -85,22 +85,44 @@ struct PlanView: View {
                         Slider(value: $planner.maxExtraMin, in: 0...60, step: 5)
                     }
                 } else {
-                    Picker("Plan by", selection: $planner.budget) {
-                        ForEach(RideBudget.allCases) { Text($0.label).tag($0) }
+                    // "Julian and back" (ADR-048). An out-and-back can be told where to turn
+                    // round, and then the place is the brief: the distance budget and the heading
+                    // are how the server *picks* a turnaround, so they stop meaning anything.
+                    if planner.mode == .outAndBack {
+                        if let turnaround = planner.destination {
+                            Label(turnaround.name, systemImage: "arrow.uturn.backward.circle.fill")
+                            Button("Somewhere else", systemImage: "magnifyingglass") {
+                                searchingDestination = true
+                            }
+                            .font(.footnote)
+                            Button("Let Serpentine choose instead", systemImage: "dice") {
+                                planner.destination = nil
+                            }
+                            .font(.footnote)
+                        } else {
+                            Button("Ride somewhere and back", systemImage: "magnifyingglass") {
+                                searchingDestination = true
+                            }
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    switch planner.budget {
-                    case .distance:
-                        LabeledContent("Distance", value: Format.distance(km: planner.distanceKm))
-                        Slider(value: $planner.distanceKm, in: 40...400, step: 10)
-                    case .time:
-                        LabeledContent("Time", value: Format.duration(seconds: planner.durationMin * 60))
-                        Slider(value: $planner.durationMin, in: 30...480, step: 15)
+                    if !planner.namedTurnaround {
+                        Picker("Plan by", selection: $planner.budget) {
+                            ForEach(RideBudget.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        switch planner.budget {
+                        case .distance:
+                            LabeledContent("Distance", value: Format.distance(km: planner.distanceKm))
+                            Slider(value: $planner.distanceKm, in: 40...400, step: 10)
+                        case .time:
+                            LabeledContent("Time", value: Format.duration(seconds: planner.durationMin * 60))
+                            Slider(value: $planner.durationMin, in: 30...480, step: 15)
+                        }
                     }
                 }
                 LabeledContent("Twistiness", value: twistLabel)
                 Slider(value: $planner.twistiness, in: 0...1, step: 0.1)
-                if planner.mode != .pointToPoint {
+                if planner.mode != .pointToPoint && !planner.namedTurnaround {
                     Picker("Head", selection: $planner.heading) {
                         Text("Any direction").tag(Heading?.none)
                         ForEach(Heading.allCases) { Text($0.label).tag(Heading?.some($0)) }
@@ -113,6 +135,8 @@ struct PlanView: View {
                     Text(planner.directRoute
                          ? "Fastest way, freeways and all — for the errand, not the ride. Charge stops are still planned."
                          : "The quickest way, plus up to the extra time you allow spent on better roads.")
+                } else if let turnaround = planner.destination, planner.mode == .outAndBack {
+                    Text("Out to \(turnaround.name) and home a different way: the roads you rode out on are avoided coming back, wherever there's another road to use. The place sets how long the ride is, so there's no distance to choose.")
                 }
             }
 
@@ -213,7 +237,8 @@ struct PlanView: View {
         .sheet(isPresented: $showingGarage) { GarageView() }
         .sheet(isPresented: $showingAbout) { AboutView() }
         .sheet(isPresented: $searchingDestination) {
-            PlaceSearchView(title: "Go to", near: planner.start?.coordinate ?? location.coordinate) {
+            PlaceSearchView(title: planner.mode == .outAndBack ? "Turn round at" : "Go to",
+                            near: planner.start?.coordinate ?? location.coordinate) {
                 planner.destination = $0
             }
         }
@@ -267,7 +292,11 @@ struct PlanView: View {
     private var planButtonTitle: String {
         switch planner.mode {
         case .loop: "Plan loop"
-        case .outAndBack: "Plan out and back"
+        case .outAndBack:
+            // The place is the point of this ride, so name it. A long one truncates, which is
+            // better than hiding what was asked for.
+            if let turnaround = planner.destination { "Plan \(turnaround.name) and back" }
+            else { "Plan out and back" }
         case .pointToPoint:
             if planner.stops.isEmpty {
                 planner.directRoute ? "Get me there" : "Plan the way there"

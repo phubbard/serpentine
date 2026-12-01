@@ -1629,3 +1629,65 @@ numbers is the whole lesson.
   ice cream last, cash before the farmers' market, school at 15:10 — not something to infer. With
   two or three stops there are only 2–6 permutations, so brute-forcing them is cheap once there is
   a reason to.
+
+## ADR-048 · 2026-11-30 · "Julian and back": the rider names the turnaround
+
+**Context.** "I want to go to Julian and back" is the most ordinary ride there is, and the app
+could not ask for it. The plan screen offered three things: a loop, an out-and-back sized by a
+distance or time budget with the turnaround left to the server, and a one-way A→B. None of them is
+"go to that place, and come home a different way".
+
+The server has been able to do it since ADR-015. `out_and_back` takes an optional `turnaround`, and
+when it is given, the return leg is routed against a custom model that penalises a ±300 m corridor
+around the outbound polyline. The comment in `server/outback.go` that records the tuning of that
+multiplier cites Julian → Ramona as the case it was fitted on. Only the client was missing — the
+demo rides (ADR-043) already send a turnaround, so even the wire path was proven.
+
+**Decision.** The out-and-back mode takes an optional destination, and naming one replaces the
+distance budget. `Planner.namedTurnaround` is the switch; `distance_m`, `duration_s`, `heading_deg`
+and `seed` are all dropped from the request when it is on.
+
+**Why those four fields go.** They are not merely redundant, they are the server's means of
+*choosing* a turnaround, which is no longer its job. `planRequest.normalize` has always cleared
+them for exactly that reason, and it does so before `cacheKey` hashes the request — so a client
+that sent them anyway would split the plan cache across slider positions for an identical ride. The
+client now matches the server rather than relying on being cleaned up, and `server/turnaround_test.go`
+pins the behaviour the client depends on.
+
+**Measured, Clairemont → Julian, twistiness 0.6.** The naive alternative is worth recording because
+it looks right and is badly wrong:
+
+| construction | km | repeated | curvy |
+|---|---|---|---|
+| **`out_and_back`, turnaround = Julian** | 202.1 | **2.1 km** | 18.3 km |
+| `point_to_point`, Julian as a `stops` errand, end = home | 159.7 | **67.9 km** | 6.6 km |
+| `out_and_back`, 130 km heading east (what the app could ask before) | 122.6 | 5.3 km | 9.1 km |
+
+Routing out and back as two independent legs retraces 68 km — 43 % of the ride — because each leg
+is separately optimal and nothing tells the second one where the first went. That is the whole
+reason the corridor model exists, and it is why "go somewhere, then finish where I started" is not
+a substitute for this mode. The real ride is the one riders know: out over Poway and Ramona on CA
+67, back through Descanso and Alpine on Olde Highway 80.
+
+**"Another one" is withdrawn where it would lie.** With a named turnaround there is one candidate,
+so the seed is normalised away and a replan returns the identical plan id — verified against
+production, seeds 1 and 3 both gave `b97a203e60`. The button is now hidden whenever the ride is
+fully specified, which also covers point-to-point, where it had the same defect and had simply not
+been noticed: an A→B ride has fixed ends and never had a seed either.
+
+**One destination property, two modes.** `Planner.destination` feeds both "go somewhere" and the
+turnaround, so switching between them keeps the place the rider just searched for. Each mode sends
+its own wire field — `end` or `turnaround`, never both.
+
+**What is not settled.**
+
+* **The return can be much longer than the outbound.** Julian came back 122 km against 80 out. That
+  is the corridor doing its job, but a rider who wanted to be home by dark may not want it, and
+  there is no way to ask for "different, but not *that* different". The 0.3 multiplier is a single
+  global knob; exposing it is cheap, justifying a number for it is not.
+* **A saved ride cannot show the name.** The response carries the turnaround's coordinates, not its
+  name, so the title reads "There and back" rather than "Julian and back". The absent `target_m` is
+  what distinguishes the two kinds of out-and-back after a round trip through disk.
+* **Nothing checks the place is reachable.** Name somewhere 600 km away and you get a 1200 km ride
+  with no warning, because the distance bounds that guard a budgeted out-and-back do not apply when
+  the rider picked the far end themselves.

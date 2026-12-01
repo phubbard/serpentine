@@ -59,7 +59,7 @@ struct ResultView: View {
                 #if targetEnvironment(macCatalyst)
                 // On the Mac the toolbar is easy to miss, and "give me a different ride" is the most
                 // used control there is. Keep it in the page as well (⌘R does the same).
-                if canReplan { anotherButton.frame(maxWidth: .infinity) }
+                if canVary { anotherButton.frame(maxWidth: .infinity) }
                 #endif
             }
 
@@ -109,7 +109,7 @@ struct ResultView: View {
         .toolbar {
             // Explicit placement: a bare toolbar button doesn't reliably reach the window toolbar on
             // Mac Catalyst, where there is no navigation bar to fall back on.
-            if canReplan {
+            if canVary {
                 ToolbarItem(placement: .primaryAction) {
                     anotherButton
                         .keyboardShortcut("r", modifiers: .command)
@@ -198,6 +198,11 @@ struct ResultView: View {
         }
     }
 
+    /// "Another" is only honest where the server has a seed left to vary. A named turnaround and
+    /// an A-to-B ride are fully specified, so a replan returns the identical plan — the button
+    /// would spin and change nothing.
+    private var canVary: Bool { canReplan && planner.canPlanAnother }
+
     private var anotherButton: some View {
         Button {
             Task { await planner.plan(another: true) }
@@ -242,7 +247,10 @@ struct ResultView: View {
         if planner.isResumedRide { return "Rest of the ride" }
         switch plan.mode {
         case "loop": return "Loop"
-        case "out_and_back": return "Out and back"
+        case "out_and_back":
+            // No distance target means the rider chose the far end (ADR-048), and "out and back"
+            // undersells it: they asked to go to a place.
+            return plan.outAndBack?.targetM == nil ? "There and back" : "Out and back"
         default:
             // An errand ride that comes home again has no "there" to be the way to (ADR-047).
             return plan.handoff.waypointRoads.contains { $0.hasPrefix("Stop: ") }

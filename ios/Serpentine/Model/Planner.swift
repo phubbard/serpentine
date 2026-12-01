@@ -66,6 +66,10 @@ final class Planner {
     /// server has nothing to model and it would only split the route cache (ADR-025).
     var bike: Bike = .srs
     var start: StartPoint?
+    /// Where the rider wants to go. On "Go somewhere" it is the end of the ride; on "Out and back"
+    /// it is the turnaround, and naming one turns "150 km somewhere east" into "Julian and back"
+    /// (ADR-048). One property for both modes deliberately: switching mode shouldn't throw away
+    /// the place that was just searched for.
     var destination: StartPoint?
     var maxExtraMin: Double = 15
     /// "Go somewhere" comes in two flavours: the ride, and the errand (ADR-031). An errand takes
@@ -94,22 +98,37 @@ final class Planner {
     /// Everything a plan needs is chosen: a start, and for "go somewhere" a destination too.
     var canPlan: Bool { start != nil && (mode != .pointToPoint || destination != nil) }
 
+    /// The rider has named the far end of an out-and-back (ADR-048). The place is then the whole
+    /// brief: the server normalises `distance_m`, `heading_deg` and `seed` away, because those
+    /// exist to *choose* a turnaround and that is no longer its job.
+    var namedTurnaround: Bool { mode == .outAndBack && destination != nil }
+
+    /// Whether "another one like this" can actually come back with a different ride. It needs a
+    /// seed for the server to vary, and only an unnamed loop or out-and-back has one — a named
+    /// turnaround and an A-to-B both have fixed ends, so the seed is normalised away and the
+    /// replan returns the identical plan id. Measured against production, not assumed.
+    var canPlanAnother: Bool { mode == .loop || (mode == .outAndBack && destination == nil) }
+
     func request(seed: Int) -> PlanRequest? {
         guard let start, canPlan else { return nil }
         let goingSomewhere = mode == .pointToPoint
+        // How the size of the ride is decided: a budget the server fills by picking a turnaround,
+        // or a place the rider named. The two are exclusive, and sending budget fields alongside a
+        // turnaround would be noise the server throws away anyway.
+        let byBudget = !goingSomewhere && !namedTurnaround
         return PlanRequest(
             mode: mode,
             start: start.coordinate.lonLat,
             via: nil,
             stops: goingSomewhere && !stops.isEmpty ? stops.map(\.coordinate.lonLat) : nil,
             end: goingSomewhere ? destination?.coordinate.lonLat : nil,
-            turnaround: nil,
-            distanceM: goingSomewhere || budget == .time ? nil : distanceKm * 1000,
-            durationS: goingSomewhere || budget == .distance ? nil : durationMin * 60,
+            turnaround: namedTurnaround ? destination?.coordinate.lonLat : nil,
+            distanceM: byBudget && budget == .distance ? distanceKm * 1000 : nil,
+            durationS: byBudget && budget == .time ? durationMin * 60 : nil,
             maxExtraS: goingSomewhere && !directRoute ? maxExtraMin * 60 : nil,
             style: goingSomewhere ? (directRoute ? "direct" : "curvy") : nil,
-            headingDeg: goingSomewhere ? nil : heading?.rawValue,
-            seed: goingSomewhere ? nil : seed,
+            headingDeg: byBudget ? heading?.rawValue : nil,
+            seed: byBudget ? seed : nil,
             twistiness: twistiness,
             charging: charging ? ChargingOptions(socStart: socPercent / 100,
                                                 reserveForBackup: reserveForBackup) : nil,

@@ -159,6 +159,10 @@ struct LoopInfo: Codable, Sendable {
 }
 
 struct OutAndBackInfo: Codable, Sendable {
+    /// The distance the server was aiming for. Absent when the rider named the turnaround
+    /// (ADR-048) — the place was the target — which is how a saved ride still knows which of the
+    /// two kinds of out-and-back it is.
+    let targetM: Double?
     let turnaround: [Double]
     let headingDeg: Double
     let outKm: Double

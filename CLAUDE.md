@@ -38,7 +38,8 @@ the reference for competitor and API facts; don't re-research what it already an
   search, charging, map + stats, Apple Maps handoff, GPX share, saved rides with rating/notes/last-ridden
   (ADR-033, local files under Application Support), "find a charger" for a low battery (ADR-034),
   pause a ride and carry on with the rest after a detour (ADR-035), errands on the way — up to six
-  reorderable stops Apple Maps is actually told to stop at (ADR-047). `make -C ios build|test|run`.
+  reorderable stops Apple Maps is actually told to stop at (ADR-047), **"Julian and back"** — an
+  out-and-back to a named place, with a genuinely different way home (ADR-048). `make -C ios build|test|run`.
   On TestFlight since 2026-09-18 (0.1.0 build 99, 2026-10-17) as **"Serpentine EV"** (ASC app id 6813768490;
   home-screen name stays "Serpentine"), internal group "Internal" with automatic distribution. `make -C server test|run|deploy|logs`. No app code yet.
 - GitHub: `git@github.com:phubbard/serpentine.git`, branch `main`.
@@ -86,6 +87,17 @@ the reference for competitor and API facts; don't re-research what it already an
   min it spent 0.0/2.8/0.8 — because it only picks among paths between fixed endpoints. Needs a
   `ghPath` stitch, which nothing does yet. `tools/errand_ride.py` reproduces it. Sobering number:
   3.2 % curvy was the *ceiling* at 120 km from Clairemont, so check the region before promising.
+- **"Julian and back" is `out_and_back` + `turnaround`, never A→B with a stop (ADR-048, 2026-11-30).**
+  The server has taken a named turnaround since ADR-015 — only the client was missing, and the demo
+  rides already sent one. Measured Clairemont → Julian: the right mode retraces **2.1 km of 202**,
+  while `point_to_point` with Julian as a `stops` errand and `end` = home retraces **67.9 km of 160**,
+  because each leg is separately optimal and nothing tells the second where the first went. That is
+  what the ±300 m corridor penalty exists to stop. Naming a turnaround clears `distance_m`,
+  `duration_s`, `heading_deg` and `seed` in `normalize`, *before* `cacheKey` hashes — so there is one
+  cache entry per destination, and **"another one" cannot differ** (seeds 1 and 3 both returned
+  `b97a203e60`). The app now hides that button for any fully specified ride, which also fixed the
+  same long-standing defect on point-to-point. `server/turnaround_test.go` pins the normalisation
+  the client depends on.
 - Rate limits (ADR-030): 24 plans in flight, 20/min per caller (burst 8), 429 + Retry-After. Measured
   ceiling ~16 plans/s at 32 concurrent. `make -C server deploy` retries the launchd bootstrap: doing
   it immediately after a bootout fails with "Input/output error" and leaves the service down.
