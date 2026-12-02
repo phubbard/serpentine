@@ -1691,3 +1691,59 @@ its own wire field — `end` or `turnaround`, never both.
 * **Nothing checks the place is reachable.** Name somewhere 600 km away and you get a 1200 km ride
   with no warning, because the distance bounds that guard a budgeted out-and-back do not apply when
   the rider picked the far end themselves.
+
+## ADR-049 · 2026-12-02 · The Mac can save a GPX to a folder, and needs an entitlement to
+
+**Context.** On the Mac, Share GPX was the only way out of the app, and it could not reach the one
+place a rider wants the file: Beeline's desktop app. Reported from a real attempt, with the path
+the share sheet's Copy had produced —
+`~/Library/Containers/net.phfactor.serpentine/Data/tmp/serpentine-ccc9f0e4f78c02b7-all.gpx`.
+
+Two separate things were wrong, and only the first is Apple's.
+
+**"Save to Files" does not exist on macOS.** That row in the iOS share sheet is an extension of
+Files.app. The Mac share sheet lists *sharing services* — verified on screen: AirDrop, Mail, Notes,
+Messages, Shortcuts, Reminders, Copy, and whatever extensions are installed. Nothing in that list
+writes a file into a folder. So the share sheet on Catalyst could do everything except the only
+thing that was being asked of it.
+
+**Copying the path cannot be made to work.** The temporary file lives inside our sandbox container.
+The container is `drwx------` and the path is perfectly real, but the system refuses it to another
+sandboxed app, and Beeline is one. No amount of correcting the path fixes that: only the rider can
+grant a location outside the container, which is what a save panel is for.
+
+**Decision.** A "Save GPX to a folder…" button on Mac Catalyst only — iOS already has Save to
+Files — presenting SwiftUI's `fileExporter` over a `GPXDocument`.
+
+**The entitlement is the whole fix, and it fails silently without it.** The app is sandboxed
+(`com.apple.security.app-sandbox`, required for Catalyst) and had no
+`com.apple.security.files.user-selected.read-write`. Without it the save panel's XPC service will
+not draw: the app goes modal, the sidebar greys out, no panel ever appears, and the window has to
+be force-quit. There is no error, in the app or in the system log. Two hours of this looked like a
+broken `fileExporter` — the placement was moved from the `List` row to the view body on that theory
+— and it was an entitlement the whole time. The entitlement grants exactly the file the rider picks
+in the panel: no folder, no scope beyond that one choice, nothing read. Apple offers no write-only
+variant.
+
+**Verified end to end**, not inferred: with the entitlement the panel opens on "Save As: 15 mi
+ride" / "Where: Desktop", and Save wrote `~/Desktop/15 mi ride.gpx` — 34,973 bytes, 516 track
+points, the charge-stop waypoint present, readable by any app.
+
+**The file is named for the ride now.** `serpentine-ccc9f0e4f78c02b7-all.gpx` told a rider nothing
+in Beeline's open dialog or their Downloads folder. The server's GPX is written as
+`<ride title>.gpx` — "93 mi loop from Clairemont" — in a per-plan subdirectory of tmp, so a
+readable name cannot collide with another ride's. The save panel offers the same name, and so does
+a Mail attachment.
+
+**`com.topografix.gpx` is declared in our Info.plist**, as an exported type only. It happens to be
+registered on this Mac by some other app, which is not something to depend on. Exported, not
+imported, and with no `CFBundleDocumentTypes` entry: this is a claim to *write* GPX, not an offer
+to open one, and Serpentine does not read GPX.
+
+**What is not settled.**
+
+* **A ride whose name is generic saves as one.** A famous-road ride has no start name and no
+  destination, so the title falls back to "15 mi ride" rather than "Tail of the Dragon". The road
+  name is in the plan; the title helper does not look at it.
+* **No drag and drop.** Dragging the ride straight onto Beeline's window is the obvious Mac
+  gesture and is not wired up.

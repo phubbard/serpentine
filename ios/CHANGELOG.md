@@ -7,6 +7,11 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
 
 ## [0.1.0]
 
+- **On the Mac, a ride can now be saved to a folder.** Share GPX was the only way out, and on macOS
+  the share sheet has no "Save to Files" — so there was no way to hand the file to a desktop app
+  like Beeline's. There's now a **Save GPX to a folder…** button beside it. Files are named for the
+  ride too ("93 mi loop from Clairemont"), rather than a long number, so you can find them again.
+
 - **"Julian and back."** Out and back now takes a destination: tap **Ride somewhere and back**,
   search for where you're going, and Serpentine finds the good roads out there and brings you home
   a different way — avoiding the roads you've just ridden wherever there's another road to use. The
@@ -51,13 +56,3 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
   charge stops turned a 44-mile curvy loop into 28 miles at 84% freeway, because three points isn't
   a route and the device fills in the rest. The full file came back within a tenth of a mile of the
   ride we planned. Your charge stops still arrive as waypoints it counts down.
-
-- Stopped part-way? Tap pause on a ride and Serpentine remembers the part you haven't ridden. Go and
-  charge — or eat, or go home and come back tomorrow — then "Carry on with this ride" appears at the
-  top of the plan screen. It picks up from wherever you are then, not from the spot you stopped at,
-  so the miles you rode to reach a charger aren't ridden a second time. The rest follows the roads of
-  the ride you were on.
-
-  On a loop the start and the finish are the same place, so pausing right next to either leaves
-  Serpentine guessing. It shows you how it split the ride — tap "Not right" if it got it wrong.
-

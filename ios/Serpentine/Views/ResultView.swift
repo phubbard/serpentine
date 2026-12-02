@@ -14,6 +14,11 @@ struct ResultView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var gpxFile: URL?
+    /// The same bytes as `gpxFile`, held for the Mac save panel (ADR-049). A `FileDocument` is what
+    /// `fileExporter` writes, and the panel needs it in hand the moment it opens.
+    @State private var gpxDoc: GPXDocument?
+    @State private var savingGPX = false
+    @State private var exportProblem: String?
     @State private var showingExportHelp = false
     /// The saved entry for the ride on screen, when it has been kept.
     @State private var saved: SavedRide?
@@ -144,8 +149,28 @@ struct ResultView: View {
         } message: {
             Text(pauseProblem ?? "")
         }
-        .task(id: plan.id) { gpxFile = await planner.gpxFile(for: plan) }
+        .alert("Couldn't save the GPX", isPresented: .constant(exportProblem != nil)) {
+            Button("OK") { exportProblem = nil }
+        } message: {
+            Text(exportProblem ?? "")
+        }
+        .task(id: plan.id) {
+            gpxFile = await planner.gpxFile(for: plan)
+            gpxDoc = gpxFile.flatMap { try? Data(contentsOf: $0) }.map(GPXDocument.init(data:))
+        }
         .sheet(isPresented: $showingExportHelp) { GPXHelpView(stops: chargeStopCount) }
+        // On the body rather than on the row that holds the button. That placement was first tried
+        // on a wrong theory — the panel was failing to draw because the sandbox lacked
+        // `files.user-selected.read-write`, not because of where this modifier sat (ADR-049) — and
+        // it stays here because presentation modifiers belong beside the sheet and alerts above,
+        // not inside a `List` row. Whether the row placement also works was never retested.
+        // The default name comes from the file the server gave us, so the panel offers the same
+        // readable name the share sheet would have attached.
+        .fileExporter(isPresented: $savingGPX, document: gpxDoc,
+                      contentType: GPXDocument.gpx,
+                      defaultFilename: gpxFile?.deletingPathExtension().lastPathComponent) { result in
+            if case .failure(let error) = result { exportProblem = error.localizedDescription }
+        }
         // Keyed on the plan so opening a saved ride, or planning another, re-reads the entry.
         .onChange(of: plan.id, initial: true) { _, _ in saved = rides.ride(forPlan: plan.id) }
         .confirmationDialog("Remove this ride from your saved list?",
@@ -226,6 +251,16 @@ struct ResultView: View {
             ShareLink(item: file, preview: SharePreview("Serpentine ride (GPX)")) {
                 Label("Share GPX", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
             }
+            #if targetEnvironment(macCatalyst)
+            // The Mac share sheet has no "Save to Files" to offer — see GPXDocument — so the only
+            // way to get the file to a desktop app is to write it where both apps can read it.
+            Button("Save GPX to a folder\u{2026}", systemImage: "square.and.arrow.down") {
+                savingGPX = true
+            }
+            .font(.footnote)
+            .padding(.vertical, 4)
+            .disabled(gpxDoc == nil)
+            #endif
             Button("Sending it to a Beeline or GPS?") { showingExportHelp = true }
                 .font(.footnote)
                 .buttonStyle(.plain)

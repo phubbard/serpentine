@@ -41,7 +41,8 @@ Apple Maps handoff; try it at
   with the rest after a charging detour, saved rides (star rating, notes, when you last
   rode it — kept on the device), place search showing each match's town, postcode and distance from the
   start, GPX export carrying the whole route and the charge stops in one file (verified against a
-  Beeline Moto II on iPhone and Mac: a 97-mile loop imported within 0.1 mi of the plan), an About panel with the build
+  Beeline Moto II on iPhone and Mac: a 97-mile loop imported within 0.1 mi of the plan), named for
+  the ride and, on the Mac, saveable to a folder of your choosing (ADR-049), an About panel with the build
   stamp (date and commit) for bug reports
 - `sync.md`, `android-port-brief.md` — cross-platform parity matrix with the Android port, and the
   scoping doc the Android session reads first

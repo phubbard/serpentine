@@ -39,7 +39,8 @@ the reference for competitor and API facts; don't re-research what it already an
   (ADR-033, local files under Application Support), "find a charger" for a low battery (ADR-034),
   pause a ride and carry on with the rest after a detour (ADR-035), errands on the way — up to six
   reorderable stops Apple Maps is actually told to stop at (ADR-047), **"Julian and back"** — an
-  out-and-back to a named place, with a genuinely different way home (ADR-048). `make -C ios build|test|run`.
+  out-and-back to a named place, with a genuinely different way home (ADR-048), and on the Mac
+  **"Save GPX to a folder…"** (ADR-049), because macOS's share sheet has no "Save to Files". `make -C ios build|test|run`.
   On TestFlight since 2026-09-18 (0.1.0 build 99, 2026-10-17) as **"Serpentine EV"** (ASC app id 6813768490;
   home-screen name stays "Serpentine"), internal group "Internal" with automatic distribution. `make -C server test|run|deploy|logs`. No app code yet.
 - GitHub: `git@github.com:phubbard/serpentine.git`, branch `main`.
@@ -266,6 +267,14 @@ Principles that constrain every design choice here:
   `--apple-id $(ASC_APP_ID)` so the real 403 surfaces instead of a scary falsehood about the
   listing. `SIGN_WITH_KEY=1` signs with the ASC API key instead, but the App Manager key gets
   "Cloud signing permission error" (cloud-managed distribution certs need an Admin-role key).
+- **A Catalyst save or open panel that never draws is a missing entitlement, not broken SwiftUI.**
+  Without `com.apple.security.files.user-selected.read-write` the panel's XPC service refuses to
+  show: the app goes modal, the sidebar greys out, nothing appears, and the window must be
+  force-quit. No error in the app, none in `log show` (ADR-049, 2026-12-02). Cost two hours and a
+  wrong fix — `fileExporter` was moved off the `List` row first, on the theory that the row was the
+  problem. Same shape as the CoreSimulator and PLA traps above: the visible symptom names the wrong
+  cause. Note also that full-screen computer-use hides the panel's host process before each capture,
+  so the panel looks absent even when it is there; `screencapture` from a shell sees it.
 - Mac screenshots: size the Catalyst window to 1440×900 points (`osascript -e 'tell application
   "System Events" to tell process "Serpentine" to set size of window 1 to {1440, 900}'`) and capture it
   with `screencapture -o -x -l <CGWindowID>` — on a Retina display that lands exactly on 2880×1800, the

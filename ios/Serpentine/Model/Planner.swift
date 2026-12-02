@@ -180,7 +180,10 @@ final class Planner {
     /// A ride with no charge stops has no waypoints file; the server says so with a 422 and that
     /// kind is simply absent from the picker.
     func gpxFile(for plan: PlanResult) async -> URL? {
-        try? await api.downloadGPX(for: plan, kind: .all)
+        // Named for the ride rather than the plan hash: on the Mac the rider saves this file
+        // themselves and then has to recognise it in Beeline's open dialog (ADR-049).
+        let title = RideStore.title(for: plan, from: start?.name, to: destination?.name)
+        return try? await api.downloadGPX(for: plan, kind: .all, named: title)
     }
 
     /// Place search through MapKit (Apple's service, like the map itself), biased to near `near`.

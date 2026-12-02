@@ -57,5 +57,28 @@
 	<string>© 2026 Paul Hubbard. Routing data © OpenStreetMap contributors (ODbL).</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Declared so UTType("gpx") resolves without relying on some other app having registered
+	     it. Exported only: this is for writing a .gpx in the Mac save panel (ADR-049), not a claim
+	     to open one, so there is deliberately no CFBundleDocumentTypes entry. -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.topografix.gpx</string>
+			<key>UTTypeDescription</key>
+			<string>GPS Exchange Format</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>gpx</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

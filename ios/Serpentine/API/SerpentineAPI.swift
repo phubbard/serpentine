@@ -81,9 +81,11 @@ struct SerpentineAPI: Sendable {
 
     /// Downloads one GPX variant to a temporary file, for the share sheet (ADR-039).
     ///
-    /// The file is named for its kind because the name is what a rider reads when picking it in the
-    /// Beeline app, and because all three can sit in the share destination at once.
-    func downloadGPX(for plan: PlanResult, kind: GPXKind) async throws -> URL {
+    /// `name` is the ride as a rider would say it ("132 mi loop from Clairemont"), because the file
+    /// name is what they read when picking it in the Beeline app or in their Downloads folder — a
+    /// plan hash tells them nothing. Each plan gets its own directory, so a readable name can't
+    /// collide with another ride's.
+    func downloadGPX(for plan: PlanResult, kind: GPXKind, named name: String? = nil) async throws -> URL {
         guard var url = URL(string: plan.gpxUrl, relativeTo: base) else {
             throw Failure(message: "bad GPX link")
         }
@@ -91,8 +93,12 @@ struct SerpentineAPI: Sendable {
             url.append(queryItems: [URLQueryItem(name: "for", value: kind.rawValue)])
         }
         let data = try await send(URLRequest(url: url))
-        let file = FileManager.default.temporaryDirectory
-            .appending(path: "serpentine-\(plan.id)-\(kind.rawValue).gpx")
+        let dir = FileManager.default.temporaryDirectory.appending(path: "gpx/\(plan.id)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let stem = (name?.isEmpty == false ? name! : "serpentine-\(plan.id)-\(kind.rawValue)")
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+        let file = dir.appending(path: "\(stem).gpx")
         try data.write(to: file, options: .atomic)
         return file
     }

@@ -16,5 +16,13 @@
 	     access without it. -->
 	<key>com.apple.security.network.client</key>
 	<true/>
+
+	<!-- The Mac save panel refuses to draw without this, and fails silently: the app goes modal,
+	     no panel ever appears, and the window has to be force-quit. Measured 2026-12-02 — the
+	     symptom looked like a broken `fileExporter` and was a missing entitlement (ADR-049). It
+	     grants nothing but the one file the rider picks in the panel: no folder, no scope beyond
+	     what they chose, nothing read. Write-only would be enough, but Apple does not offer it. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
 </dict>
 </plist>
