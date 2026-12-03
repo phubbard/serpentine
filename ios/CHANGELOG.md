@@ -7,6 +7,11 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
 
 ## [0.1.0]
 
+- **"Use my location" no longer sticks on "Finding you…" on the Mac.** It would ask permission and
+  then sit there for good, because a Mac's fix is usually coarser than the app was willing to
+  accept and it had no way to say so. A coarse start is now used — it picks the same roads — and if
+  nothing arrives within fifteen seconds it says it couldn't find you rather than spinning.
+
 - **On the Mac, a ride can now be saved to a folder.** Share GPX was the only way out, and on macOS
   the share sheet has no "Save to Files" — so there was no way to hand the file to a desktop app
   like Beeline's. There's now a **Save GPX to a folder…** button beside it. Files are named for the
@@ -47,12 +52,3 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
   location and nothing to fill in — two taps from opening the app to a real planned ride. They're
   planned exactly like your own rides, so what you see is the real thing, and the ride starts where
   the road does rather than where you are.
-
-- Sending a ride to a Beeline or a GPS is one button again. Share GPX now hands over a single file
-  holding the whole route and your charge stops, and the device asks what to do with it — say
-  **Turn-by-turn**. Tap "Sending it to a Beeline or GPS?" under the button if you want the rest.
-
-  The three-way picker is gone, and good riddance: tested against a real Beeline, sharing only the
-  charge stops turned a 44-mile curvy loop into 28 miles at 84% freeway, because three points isn't
-  a route and the device fills in the rest. The full file came back within a tenth of a mile of the
-  ride we planned. Your charge stops still arrive as waypoints it counts down.

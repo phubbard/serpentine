@@ -260,6 +260,11 @@ struct PlanView: View {
         case (nil, .denied):
             Label("Location is off for Serpentine; search for a start instead.", systemImage: "location.slash")
                 .foregroundStyle(.secondary)
+        case (nil, .failed):
+            // Says so rather than falling back to "No start chosen", which looked like the tap had
+            // simply not registered (ADR-050).
+            Label("Couldn't find you. Try again, or search for a start.", systemImage: "location.slash")
+                .foregroundStyle(.secondary)
         default:
             Label("No start chosen", systemImage: "mappin.slash").foregroundStyle(.secondary)
         }

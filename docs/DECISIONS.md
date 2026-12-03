@@ -1747,3 +1747,59 @@ to open one, and Serpentine does not read GPX.
   name is in the plan; the title helper does not look at it.
 * **No drag and drop.** Dragging the ride straight onto Beeline's window is the obvious Mac
   gesture and is not wired up.
+
+## ADR-050 · 2026-12-02 · "Finding you…" forever: the live-updates stream ends, and that is an answer
+
+**Context.** On the Mac, "Use my location" showed the permission dialog and then sat on "Finding
+you…" indefinitely. Reported from the shipping build; reproduced immediately.
+
+**What was actually happening.** `LocationProvider.locate()` consumed
+`CLLocationUpdate.liveUpdates()` in a `for try await` loop with two exits: a denial, and a fix
+better than 200 m. There was no third. When the stream *ends* — which is not an error, so nothing
+is thrown and the `catch` never runs — the loop simply falls through, `locate()` returns, and
+`state` is still `.locating`. The start row renders `.locating` as "Finding you…", so it says that
+for the rest of the session with nothing further coming.
+
+`locationd`'s own log makes the sequence plain, from a single known pid:
+
+```
+16:03:39.479  #LocationUpdates successfully created
+16:03:39.501  #LocationUpdates yielding an Update
+16:03:42.493  #LocationUpdates yielding an Update
+16:03:42.495  #LocationUpdates terminating
+```
+
+Three seconds, two updates, done. There is no error and no denial anywhere in it.
+
+**And the accuracy gate never opened.** With the fix in place the start row stayed on "Finding
+you…" through both updates and only resolved *after* the stream terminated — which can only be the
+post-loop fallback, because an update better than 200 m returns the moment it arrives. So on this
+Mac every fix offered was coarser than 200 m. Both defects pointed the same way: a desktop with no
+Wi-Fi scan worth the name gets a coarse fix or none, and the code accepted neither.
+
+**Decision.**
+
+* **The stream ending produces a result.** The best fix seen is used if there is one, and `.failed`
+  if there is not.
+* **A coarse fix is kept rather than discarded.** Under 200 m still returns straight away, as on
+  the phone. Anything worse is held as a candidate and used when the stream ends. A start point a
+  few hundred metres out picks the same roads; "Finding you…" picks nothing. Invalid fixes
+  (negative `horizontalAccuracy`) are still ignored.
+* **Fifteen seconds and then say so.** The stream could equally stay open and silent, which the old
+  code had no answer for either. The attempt now races a sleep.
+* **`.failed` is shown.** It used to fall through to "No start chosen", which reads as if the tap
+  never registered. It now says "Couldn't find you. Try again, or search for a start."
+
+**Verified** on the Mac: the start resolves to "My location" and a loop planned from it comes back
+through Genesee Avenue and Del Mar Heights Road — the right neighbourhood, 99 mi.
+
+**What is not settled.**
+
+* **The timeout path is not exercised.** This Mac answers in about three seconds, so the fifteen
+  second branch has never actually fired here.
+* **How coarse is coarse is unknown.** `locationd` logs the values as `<private>`, so the inference
+  above is from timing, not from a number. Whether a Mac on Ethernet alone gets 300 m or 30 km is
+  untested, and a 30 km "start" would plan a ride from the wrong town without saying so.
+* **iPhone behaviour is unchanged in practice** — a phone has GPS and returns under 200 m on the
+  first or second update — but the fallback now applies there too, so a phone indoors with a poor
+  fix will quietly start the ride from a coarser point than before.

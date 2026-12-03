@@ -267,6 +267,14 @@ Principles that constrain every design choice here:
   `--apple-id $(ASC_APP_ID)` so the real 403 surfaces instead of a scary falsehood about the
   listing. `SIGN_WITH_KEY=1` signs with the ASC API key instead, but the App Manager key gets
   "Cloud signing permission error" (cloud-managed distribution certs need an Admin-role key).
+- **`CLLocationUpdate.liveUpdates()` ends on its own, and ending is not an error.** On the Mac the
+  stream yields an update or two and terminates in about three seconds — no throw, so a `catch`
+  never sees it. Any `for await` over it needs a path for falling out of the loop, or the UI sits
+  on whatever "looking…" state it set (ADR-050, 2026-12-02). A Mac's fix is also routinely coarser
+  than 200 m, so an accuracy gate that suits a phone rejects everything a desktop can offer.
+  `locationd` logs the whole sequence under `#LocationUpdates`, and **`log` is a zsh builtin** —
+  `log show` silently does nothing from the shell, so call `/usr/bin/log` or half an hour goes on
+  believing there is no logging.
 - **A Catalyst save or open panel that never draws is a missing entitlement, not broken SwiftUI.**
   Without `com.apple.security.files.user-selected.read-write` the panel's XPC service refuses to
   show: the app goes modal, the sidebar greys out, nothing appears, and the window must be
