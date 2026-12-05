@@ -22,9 +22,10 @@ the Zero dealer asked for the app on 2026-12-04. Note for the Android side: **th
 new marketing version re-triggers Beta App Review**, so the version bump is not free — Play has no
 equivalent on the internal track, but the closed/open testing tracks do review.
 
-Android side started 2026-10-05: phases 0–3 are on `main` — planning, the ride screen, GPX, saved
-rides, the garage, charge stops and reach — plus the Play listing text, Data safety answers and store
-screenshots under `docs/play/`. Nothing is on Play yet, so the Android column still has no ✅.
+Android side started 2026-10-05 and caught up with everything above on **2026-12-05** (errand
+stops, named turnarounds, demo rides, the separated export help, 0.9.0): the whole matrix is 🟡 or
+better on Android, plus the Play listing text, Data safety answers and store screenshots under
+`docs/play/`. Nothing is on Play yet, so the Android column still has no ✅.
 
 **The coffee link is live** (`buymeacoffee.com/phfactor`, claimed 2026-12-04). Both clients reach it
 the same way — through the product page their About screen links — so there was nothing to ship in
@@ -63,16 +64,17 @@ question to [Open questions](#open-questions).
 |---|---|---|---|
 | Loop from a start point | ✅ | 🟡 | `POST /v1/plan` mode `loop`. Server generates and scores 16 candidates (ADR-010); the client just asks. |
 | Out-and-back, different return road | ✅ | 🟡 | mode `out_and_back` (ADR-015). Return leg avoids a ±300 m corridor around the outbound one. |
-| Out-and-back to a named place ("Julian and back") | ✅ | ❌ | `turnaround` on mode `out_and_back` (ADR-048). Client-side only — the server has taken it since ADR-015. Naming one clears `distance_m`, `duration_s`, `heading_deg` and `seed`, and "another one" must be hidden because the plan cannot differ. |
+| Out-and-back to a named place ("Julian and back") | ✅ | 🟡 | `turnaround` on mode `out_and_back` (ADR-048). Client-side only — the server has taken it since ADR-015. Naming one clears `distance_m`, `duration_s`, `heading_deg` and `seed`, and "another one" must be hidden because the plan cannot differ. |
 | Go somewhere (A→B) with a detour budget | ✅ | 🟡 | mode `point_to_point`, `max_extra_s`. "Quickest way plus up to N minutes on better roads." |
 | "Just get me there" errand ride | ✅ | 🟡 | `style: "direct"` (ADR-031). Freeways allowed, fastest, charging still planned. |
 | Plan by distance | ✅ | 🟡 | `distance_m`, 20–500 km. |
 | Plan by time ("two hours on Saturday") | ✅ | 🟡 | `duration_s` (ADR-018). Server does the speed guessing and rescaling. |
 | Ride times allow for signals and corners | ✅ | ✅ | ADR-045 (2026-11-06), server-side: both clients get it for free and **neither should do its own time arithmetic**. `time_s` is already corrected; `free_flow_time_s` and `delay_s` are diagnostics, not for display. |
-| Errand stops Apple is told to stop at | ✅ | 🟡 | `stops` on `point_to_point` (ADR-047). iOS: "Stops on the way" on Go somewhere, up to 6, reorderable, plus "Finish where I started". Send errands as `stops`, **never** as `via` — via only shapes the route and Apple drives past it. |
+| Errand stops the maps app is told to stop at | ✅ | 🟡 | `stops` on `point_to_point` (ADR-047). iOS: "Stops on the way" on Go somewhere, up to 6, reorderable, plus "Finish where I started". Send errands as `stops`, **never** as `via` — via only shapes the route and Apple drives past it. |
 | Twistiness slider | ✅ | 🟡 | 0..1 → per-request custom model server-side. |
 | Direction ("head north") | ✅ | 🟡 | `heading_deg`, or omit for "any". |
 | "Another ride like this" | ✅ | 🟡 | Seed stepping; server plans seeds n and n+1, so the client steps by two. |
+| Ride a famous road (demo catalogue) | ✅ | 🟡 | `GET /v1/rides` (ADR-043). Both filter on `country` and on the geometry matching the mode. Android: "Ride a famous road" in the Start section, 2026-12-05. |
 | Start from current location | ✅ | 🟡 | iOS CoreLocation; Android the platform `LocationManager` (not Google's fused-location SDK), asking for high accuracy by name. |
 | Start/destination place search | ✅ | 🟡 | iOS `MKLocalSearch`. Android: Google Places SDK (decided 2026-10-05, see Resolved). Rows show name, address and straight-line distance. The search field takes focus the moment the sheet opens (2026-11-03), so the keyboard is up without a second tap — worth mirroring. |
 
@@ -87,7 +89,7 @@ question to [Open questions](#open-questions).
 | Hand off to voice navigation | ✅ | 🟡 | iOS: Apple Maps unified URL, ~10 stops, `avoid=tolls,highways` on curvy rides only (ADR-013, ADR-031). Android: the server's `google_maps_url` (now ≤ 9 waypoints, see Δ below) with the origin removed and `dir_action=navigate` added, which starts guidance from wherever the rider is. Measured 2026-10-05 on Maps 26.39. |
 | Share GPX | ✅ | 🟡 | `GET /v1/plan/{id}.gpx`. Android: `FileProvider` + `ACTION_SEND`. |
 | Share one GPX that carries everything | ✅ | 🟡 | `?for=all` — route + charge stops in one file (ADR-041). Android: done 2026-10-22, fetched when the ride appears, with the iOS help sheet's wording under the button. |
-| Share and its help are separate tap targets | ✅ | ❌ | ADR-051 (2026-12-04). **Android has the same layout iOS just fixed** — see the note below. |
+| Share and its help are separate tap targets | ✅ | 🟡 | ADR-051 (2026-12-04). Android mirrored it 2026-12-05: help is an icon button beside Share with `minimumInteractiveComponentSize()`. |
 | Save the GPX to a folder | ✅ (Mac only) | n/a | ADR-049. macOS has no "Save to Files", so Catalyst needs its own save panel, and the sandbox needs `files.user-selected.read-write` or the panel silently never draws. Android's `ACTION_SEND` already reaches a file manager, so there is nothing to port. |
 | Charge stops with arrival %, dwell, backup | ✅ | 🟡 | Rendering only; all computed server-side. |
 | Charger reliability notes (Open Charge Map) | ✅ | 🟡 | `reliability` on each charger (ADR-022). Absent means "not listed there", which is not the same as "fine" — say so. |
@@ -185,7 +187,8 @@ invents its own. Notes that bit the iOS side and will bite Android:
 
 ## For the Android side
 
-*Everything below was picked up on 2026-10-22 (`?for=all`, the help sheet, the platform header).
+*Everything below was picked up on 2026-10-22 (`?for=all`, the help sheet, the platform header)
+and on 2026-12-05 (demo rides, the export tap targets; the ADR-047/048 rows in the matrix).
 Items stay here as the record of why; add new ones at the bottom.*
 
 - **GPX now takes `?for=waypoints|route|track`** (ADR-039, server-side, so Android gets it free;
