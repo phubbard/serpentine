@@ -7,6 +7,11 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
 
 ## [0.1.0]
 
+- **Share GPX is easier to hit.** The share button, the Mac's save button and the "sending it to a
+  Beeline?" link were stacked two points apart, so reaching for Share GPX often opened the help page
+  instead. Share is now the full-width button, help is a **?** beside it, and on the Mac the save
+  button has a row of its own.
+
 - **"Use my location" no longer sticks on "Finding you…" on the Mac.** It would ask permission and
   then sit there for good, because a Mac's fix is usually coarser than the app was willing to
   accept and it had no way to say so. A coarse start is now used — it picks the same roads — and if

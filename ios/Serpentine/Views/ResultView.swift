@@ -241,15 +241,39 @@ struct ResultView: View {
         .disabled(planner.isPlanning)
     }
 
-    /// One file, and a word about what the device will ask (ADR-041).
+    /// One file, and a way to ask what the device will do with it (ADR-041, ADR-051).
     ///
     /// This used to be a three-way menu, on the belief that a device picks its import mode from a
     /// file's contents. It asks instead — so the file carries everything and the choice belongs
     /// where the rider is already being asked for it.
+    ///
+    /// The layout is deliberate. Until ADR-051 all three controls were stacked two points apart in
+    /// one list row, two of them footnote-sized text buttons, and reaching for Share GPX routinely
+    /// opened the help sheet instead. Share is now the only full-width target, help is an icon to
+    /// the side of it with a 44-point box of its own, and the Mac's save gets its own row.
     private func shareRow(_ file: URL) -> some View {
-        VStack(spacing: 2) {
-            ShareLink(item: file, preview: SharePreview("Serpentine ride (GPX)")) {
-                Label("Share GPX", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                ShareLink(item: file, preview: SharePreview("Serpentine ride (GPX)")) {
+                    Label("Share GPX", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    showingExportHelp = true
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .imageScale(.large)
+                        // Apple's 44-point minimum, which the old footnote text button was well under.
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Sending it to a Beeline or GPS?")
+                .help("Sending it to a Beeline or GPS?")
             }
             #if targetEnvironment(macCatalyst)
             // The Mac share sheet has no "Save to Files" to offer — see GPXDocument — so the only
@@ -257,15 +281,12 @@ struct ResultView: View {
             Button("Save GPX to a folder\u{2026}", systemImage: "square.and.arrow.down") {
                 savingGPX = true
             }
-            .font(.footnote)
-            .padding(.vertical, 4)
+            .buttonStyle(.bordered)
+            .frame(maxWidth: .infinity)
             .disabled(gpxDoc == nil)
             #endif
-            Button("Sending it to a Beeline or GPS?") { showingExportHelp = true }
-                .font(.footnote)
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
         }
+        .padding(.vertical, 4)
     }
 
     private var chargeStopCount: Int { (plan.chargers ?? []).filter(\.stop).count }

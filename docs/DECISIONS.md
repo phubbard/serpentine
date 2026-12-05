@@ -1803,3 +1803,45 @@ through Genesee Avenue and Del Mar Heights Road — the right neighbourhood, 99 
 * **iPhone behaviour is unchanged in practice** — a phone has GPS and returns under 200 m on the
   first or second update — but the fallback now applies there too, so a phone indoors with a poor
   fix will quietly start the ride from a coarser point than before.
+
+## ADR-051 · 2026-12-04 · Share is the only full-width target; help is an icon beside it
+
+**Context.** Reported from use on the Mac: reaching for Share GPX opened the help sheet instead,
+often enough to be the normal outcome rather than a slip.
+
+Reading the view explains it. `shareRow` put three controls in one `List` row inside a
+`VStack(spacing: 2)`: the `ShareLink`, the Mac's "Save GPX to a folder…", and a
+`Button("Sending it to a Beeline or GPS?")` styled `.plain` at `.footnote`. Three consequences
+compounded:
+
+* **Two points of separation.** Apple's own minimum target is 44 points square; a footnote text
+  button is roughly 16 points tall, and it sat two points below the control above it. A pointer or
+  thumb aimed at the bottom half of Share GPX lands in the gap or past it.
+* **No borders, so no visible edges.** `.buttonStyle(.plain)` on secondary grey text reads as a
+  caption, not a control, so there was nothing on screen saying where one target stopped and the
+  next began. The rider could not aim at what they could not see.
+* **Three stacked targets in one row.** Vertical stacking puts every miss on the trajectory of the
+  next control. Horizontal separation does not: overshooting a button sideways hits nothing.
+
+**Decision.** Share GPX is the only full-width target in the row, as a `.bordered` button with its
+own vertical padding. Help becomes a `questionmark.circle` icon to its trailing side, in a 44-point
+frame with an explicit `.contentShape(.rect)` so the whole box is live and not just the glyph. The
+Mac's save button gets a row of its own, also `.bordered`, ten points below rather than two.
+
+The help text is not lost: it moves to `accessibilityLabel` and `.help`, so VoiceOver reads
+"Sending it to a Beeline or GPS?" and the Mac shows it as a tooltip. The same sheet opens.
+
+**Why an icon and not a smaller text button.** A `?` beside a share control is a convention a rider
+has met everywhere, and it costs no width, which is what let Share GPX become full-width. The
+alternative — keeping the sentence and giving it a bigger tap area — would have taken a third row and
+still invited the same confusion between a caption and a control.
+
+**What this does not claim.** The old layout was never measured; the 44-point figure is Apple's
+guidance, and the miss rate came from one rider's experience on one platform. iPhone was likely
+affected too — the same two points separate the same controls there — but that was not reported and
+has not been tested, so treat the iPhone improvement as inference rather than a fix to a known fault.
+
+**Scar tissue worth keeping.** A row of stacked, borderless, footnote-sized controls is a mis-tap
+generator, and the symptom presents as "the wrong thing opened" rather than as a layout bug — which
+is why this reached a build. When a control is reported as hard to hit, read the spacing and the
+button style before the gesture handling.

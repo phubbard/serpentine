@@ -46,7 +46,7 @@ Apple Maps handoff; try it at
   stamp (date and commit) for bug reports
 - `sync.md`, `android-port-brief.md` — cross-platform parity matrix with the Android port, and the
   scoping doc the Android session reads first
-- `docs/` — roadmap, decisions (ADR-001..050, including what the charging research found and what it
+- `docs/` — roadmap, decisions (ADR-001..051, including what the charging research found and what it
   rules out), API contract, and `calibration.md`: what the time and energy constants are still
   estimates of, and what the first logged ride measured them at
 - `CLAUDE.md` — orientation for agents and future me: architecture, conventions, gotchas
