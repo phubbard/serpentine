@@ -7,7 +7,8 @@ dependencies in the app.** Owner: Paul Hubbard (pfh@phfactor.net). Solo project,
 
 Read this file first. Then `docs/ROADMAP.md` for what to build next and `docs/DECISIONS.md` for why
 things are the way they are. `sync.md` is the living parity matrix with the Android port and
-`android-port-brief.md` scopes it — when this side ships something user-visible, update its column. `FEASIBILITY.md` is the September 2026 research that started this and is
+`android-port-brief.md` is the retired scoping doc, history only — when this side ships something
+user-visible, update sync.md's column. `FEASIBILITY.md` is the September 2026 research that started this and is
 the reference for competitor and API facts; don't re-research what it already answers.
 
 ## Status (2026-09-18)
@@ -159,6 +160,13 @@ Principles that constrain every design choice here:
 1. **The phone talks to serpentine.phfactor.net and nothing else.** No Mapbox, no analytics, no font CDN,
    no NREL key on device. Map display is MapKit (Apple, free, already on the phone). This is Paul's
    house privacy rule (`/skills/privacy-and-third-party-policy.md` in Memento) and it is not negotiable.
+   **On Android it reads "one host plus Google's map and place search"** — Paul chose the Maps and
+   Places SDKs on 2026-10-05, because Android ships no equivalent of MapKit and self-hosting tiles for
+   a phone client was more work than the port could carry. That is the whole exception, and it cost
+   something: `server/web/privacy.html` carries an Android paragraph blunter than the Apple one,
+   because Google's SDKs report on their own account, and Play's Data safety form cannot claim "no
+   data collected". Everything else holds on both clients — no analytics, no crash SDK, no ad network,
+   no font CDN, and location stays the platform provider rather than Google's fused-location SDK.
 2. **Routing cost is data-driven and tuned per request.** `infra/graphhopper/custom_models/serpentine.json`
    is the baked-in *base* profile; **editing it forces a full re-import (~25 min)** because GraphHopper
    hashes every profile into the graph (ADR-009). Tuning lives in the per-request `custom_model`

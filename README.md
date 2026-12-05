@@ -44,8 +44,9 @@ Apple Maps handoff; try it at
   Beeline Moto II on iPhone and Mac: a 97-mile loop imported within 0.1 mi of the plan), named for
   the ride and, on the Mac, saveable to a folder of your choosing (ADR-049), an About panel with the build
   stamp (date and commit) for bug reports
-- `sync.md`, `android-port-brief.md` — cross-platform parity matrix with the Android port, and the
-  scoping doc the Android session reads first
+- `sync.md` — cross-platform parity matrix with the Android client, and the shared notes each side
+  owes the other (`android-port-brief.md` beside it is the retired pre-port scoping doc, kept as
+  history)
 - `docs/` — roadmap, decisions (ADR-001..051, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
   estimates of, and what the first logged ride measured them at), and `GTM.md`: how this gets from

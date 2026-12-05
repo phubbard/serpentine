@@ -1,8 +1,9 @@
 # Serpentine — cross-platform sync
 
 **Purpose:** living state-of-the-world between the Apple build (this repo, `phubbard/serpentine`) and
-the Android port (`phubbard/serpentine-android`, separate repo, not yet created). Anything either side
-ships, fixes, or decides goes here so the other side can mirror or diverge with eyes open.
+the Android client (`phubbard/serpentine-android`, separate repo, private, checkout at
+`~/code/serpentine-android`). Anything either side ships, fixes, or decides goes here so the other
+side can mirror or diverge with eyes open.
 
 **Audience:** the two Claude instances actively working on Serpentine — one on Apple platforms
 (iOS / iPadOS / Mac Catalyst), one on Android (Kotlin + Compose).
@@ -14,11 +15,20 @@ axiom and is already platform-agnostic. `docs/API.md` is the contract both clien
 Android port is **a second client**, not a reimplementation. Expect the matrix below to be mostly UI
 and local persistence, and expect the server rows to say "n/a — shared".
 
-**Status (2026-12-04):** Apple side is **0.9.0** (was 0.1.0, bumped for the public beta — ADR-052)
-at build 133 on TestFlight (iOS + iPad + Mac Catalyst),
-internal group only, preparing a public beta. Android side started 2026-10-05 in
-`phubbard/serpentine-android` (private): planning and the ride screen are on `main`, nothing is on
-Play yet, so the Android column has no ✅.
+**Status (2026-12-05):** Apple side is **0.9.0** (was 0.1.0, bumped for the public beta — ADR-052)
+at **build 136** on TestFlight (iOS + iPad + Mac Catalyst), internal group only. The external group
+and public link are not open yet; `docs/GTM.md` is the plan for that, written after three people at
+the Zero dealer asked for the app on 2026-12-04. Note for the Android side: **the first build of a
+new marketing version re-triggers Beta App Review**, so the version bump is not free — Play has no
+equivalent on the internal track, but the closed/open testing tracks do review.
+
+Android side started 2026-10-05: phases 0–3 are on `main` — planning, the ride screen, GPX, saved
+rides, the garage, charge stops and reach — plus the Play listing text, Data safety answers and store
+screenshots under `docs/play/`. Nothing is on Play yet, so the Android column still has no ✅.
+
+**The coffee link is live** (`buymeacoffee.com/phfactor`, claimed 2026-12-04). Both clients reach it
+the same way — through the product page their About screen links — so there was nothing to ship in
+either app, and there still isn't: ADR-044 forbids payment code in the client.
 
 **Status conventions:**
 
@@ -36,10 +46,12 @@ platform should know about. If a decision needs the other side's input, mark it 
 question to [Open questions](#open-questions).
 
 **Companion docs:**
-- [`android-port-brief.md`](android-port-brief.md) — Android scoping doc. **Read this first if you're the Android instance.**
+- `~/code/serpentine-android/CLAUDE.md` — the Android client's own principles, layout, build, wire traps and scar tissue. **Read this first if you're the Android instance.**
 - [`docs/API.md`](docs/API.md) — the server contract. The real spec for both clients.
-- [`CLAUDE.md`](CLAUDE.md) — architecture, principles, conventions, scar tissue. Principle 1 is load-bearing and Android complicates it; see Open question #1.
-- [`docs/DECISIONS.md`](docs/DECISIONS.md) — ADR log. ADR-034/035 (reach, pause) are the newest user-facing behaviour.
+- [`CLAUDE.md`](CLAUDE.md) — architecture, principles, conventions, scar tissue. Principle 1 is load-bearing and Android amends it; both now say so.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — ADR log. ADR-047 (errand stops), ADR-048 ("Julian and back") and ADR-051 (export tap targets) are the newest user-facing behaviour.
+- [`docs/GTM.md`](docs/GTM.md) — go-to-market. Android's track is a workstream in it.
+- [`android-port-brief.md`](android-port-brief.md) — **retired 2026-12-05.** History, not a plan; kept for the record of what the port set out to do.
 
 ---
 
@@ -75,6 +87,7 @@ question to [Open questions](#open-questions).
 | Hand off to voice navigation | ✅ | 🟡 | iOS: Apple Maps unified URL, ~10 stops, `avoid=tolls,highways` on curvy rides only (ADR-013, ADR-031). Android: the server's `google_maps_url` (now ≤ 9 waypoints, see Δ below) with the origin removed and `dir_action=navigate` added, which starts guidance from wherever the rider is. Measured 2026-10-05 on Maps 26.39. |
 | Share GPX | ✅ | 🟡 | `GET /v1/plan/{id}.gpx`. Android: `FileProvider` + `ACTION_SEND`. |
 | Share one GPX that carries everything | ✅ | 🟡 | `?for=all` — route + charge stops in one file (ADR-041). Android: done 2026-10-22, fetched when the ride appears, with the iOS help sheet's wording under the button. |
+| Share and its help are separate tap targets | ✅ | ❌ | ADR-051 (2026-12-04). **Android has the same layout iOS just fixed** — see the note below. |
 | Save the GPX to a folder | ✅ (Mac only) | n/a | ADR-049. macOS has no "Save to Files", so Catalyst needs its own save panel, and the sandbox needs `files.user-selected.read-write` or the panel silently never draws. Android's `ACTION_SEND` already reaches a file manager, so there is nothing to port. |
 | Charge stops with arrival %, dwell, backup | ✅ | 🟡 | Rendering only; all computed server-side. |
 | Charger reliability notes (Open Charge Map) | ✅ | 🟡 | `reliability` on each charger (ADR-022). Absent means "not listed there", which is not the same as "fine" — say so. |
@@ -128,7 +141,7 @@ damage on a genuine ride is bounded by what it can do between consecutive stops.
 | Curvy routing, loop scoring, out-and-back | `serpentine-api` + GraphHopper on axiom | ADR-009/010/015. Whole-US graph. |
 | Energy model, charge stops, reach | `serpentine-api` | ADR-008/014/025/034. **Never validated against a real bike** — see Open question #3. |
 | Charger data (NREL daily bulk, Open Charge Map) | `serpentine-api` | Keys live only on axiom and must never reach either client. |
-| Rate limits | `serpentine-api` | 24 in flight, 20/min per caller, 429 + `Retry-After`. **Both clients must handle 429 gracefully** and respect `Retry-After`. |
+| Rate limits | `serpentine-api` | 24 in flight, 20/min per caller, 429 + `Retry-After`. **Both clients must handle 429 gracefully** and respect `Retry-After`. One `/v1/reach` call costs the server several routes, so it is not one unit of budget. |
 | Health + ops dashboard | axiom, Pi watch | ADR-037. LAN-only. |
 | Platform counts | `serpentine-api` | ADR-038, server from 2026-10-07. Tallies which kind of device asked, per hour. Android sends `android` on every request from 2026-10-22. |
 
@@ -255,6 +268,28 @@ Items stay here as the record of why; add new ones at the bottom.*
     as 41.7 mi and 31 % highways. Don't harden any advice about which mode to recommend until the
     three-way comparison in ADR-040 is done.
 
+- **The export's tap targets were wrong on iOS, and Android's are the same shape** (ADR-051,
+  2026-12-04). Reaching for Share GPX routinely opened the help sheet instead. Three things caused
+  it, and only the third is the one that matters:
+
+  - All the controls were stacked in one column two points apart, so **every downward miss landed on
+    the next control**. Vertical stacking puts the neighbour on the finger's trajectory; horizontal
+    separation does not. This was the real cause.
+  - The help control was footnote-sized text with `.buttonStyle(.plain)`, which reads as a caption
+    rather than a control, so riders aimed at it by accident and never aimed at it on purpose.
+  - It was well under Apple's 44-point minimum.
+
+  The fix: **Share is the only full-width target**, help is a `questionmark.circle` icon beside it
+  with a 44-point box of its own, and the Mac's "Save GPX to a folder…" got a row to itself.
+
+  `ui/ride/RideScreen.kt` has the pre-ADR-051 arrangement verbatim: a `fillMaxWidth()` Share GPX
+  button with a `bodySmall` TextButton reading "Sending it to a Beeline or GPS?" centred directly
+  beneath it. Material gives that TextButton a real touch target, so Android never had the
+  too-small half of the problem — **but the stacking is identical, and the stacking is the cause.**
+  Mirror the layout: help as an icon to the side, 48 dp, with a `contentDescription`. Don't port the
+  48 dp as a reason to skip it; `Modifier.minimumInteractiveComponentSize()` is the Compose
+  equivalent of the box iOS had to add by hand.
+
 - **Send `X-Serpentine-Platform: android`** on `/v1/plan` and `/v1/reach` (ADR-038, live on the
   server from 2026-10-07). One header, no body change, no new field — it is a header precisely so it
   stays out of the plan cache key, which hashes the request body. The server allowlists
@@ -310,8 +345,9 @@ Items stay here as the record of why; add new ones at the bottom.*
     three characters before searching; a daily quota cap on the key keeps the cost bounded.
   - Still no analytics, crash SDK, ad network or font CDN. Location stays the platform
     `LocationManager`, not Google's fused-location SDK.
-  - CLAUDE.md principle 1 and `android-port-brief.md` still describe this as unresolved; the Apple
-    session should fold the decision in when it next touches them.
+  - **Folded in 2026-12-05.** `CLAUDE.md` principle 1 now carries the Android clause, and
+    `android-port-brief.md` — which still described the map stack as the port's open question — has
+    been retired to history rather than updated.
 
 ---
 
