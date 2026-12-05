@@ -271,9 +271,10 @@ Items stay here as the record of why; add new ones at the bottom.*
     as 41.7 mi and 31 % highways. Don't harden any advice about which mode to recommend until the
     three-way comparison in ADR-040 is done.
 
-- **The export's tap targets were wrong on iOS, and Android's are the same shape** (ADR-051,
-  2026-12-04). Reaching for Share GPX routinely opened the help sheet instead. Three things caused
-  it, and only the third is the one that matters:
+- **The export's tap targets were wrong on iOS, and Android's were the same shape** (ADR-051,
+  2026-12-04; **mirrored on Android 2026-12-05**, so this is the record of why, not a to-do).
+  Reaching for Share GPX routinely opened the help sheet instead. Three things caused it, and only
+  the first is the one that matters:
 
   - All the controls were stacked in one column two points apart, so **every downward miss landed on
     the next control**. Vertical stacking puts the neighbour on the finger's trajectory; horizontal
@@ -285,13 +286,13 @@ Items stay here as the record of why; add new ones at the bottom.*
   The fix: **Share is the only full-width target**, help is a `questionmark.circle` icon beside it
   with a 44-point box of its own, and the Mac's "Save GPX to a folder…" got a row to itself.
 
-  `ui/ride/RideScreen.kt` has the pre-ADR-051 arrangement verbatim: a `fillMaxWidth()` Share GPX
+  `ui/ride/RideScreen.kt` had the pre-ADR-051 arrangement verbatim: a `fillMaxWidth()` Share GPX
   button with a `bodySmall` TextButton reading "Sending it to a Beeline or GPS?" centred directly
-  beneath it. Material gives that TextButton a real touch target, so Android never had the
-  too-small half of the problem — **but the stacking is identical, and the stacking is the cause.**
-  Mirror the layout: help as an icon to the side, 48 dp, with a `contentDescription`. Don't port the
-  48 dp as a reason to skip it; `Modifier.minimumInteractiveComponentSize()` is the Compose
-  equivalent of the box iOS had to add by hand.
+  beneath it. Material gave that TextButton a real touch target, so Android never had the too-small
+  half of the problem — **but the stacking was identical, and the stacking was the cause**, which is
+  why the larger target was not a reason to skip the fix. Help is now an icon button beside Share
+  with `Modifier.minimumInteractiveComponentSize()`, the Compose equivalent of the 44-point box iOS
+  had to add by hand.
 
 - **Send `X-Serpentine-Platform: android`** on `/v1/plan` and `/v1/reach` (ADR-038, live on the
   server from 2026-10-07). One header, no body change, no new field — it is a header precisely so it
