@@ -31,7 +31,7 @@ targets:
         # The bundle ID is forever (App Store identity + TCC anchor). Never change it.
         PRODUCT_BUNDLE_IDENTIFIER: net.phfactor.serpentine
         PRODUCT_NAME: Serpentine
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "0.9.0"
         # CURRENT_PROJECT_VERSION comes from Build.gen.xcconfig (scheme pre-action, git commit count).
         TARGETED_DEVICE_FAMILY: "1,2"
         # Native Catalyst, not "Designed for iPad": the compat layer has TCC bugs (mapbook hit

@@ -34,14 +34,14 @@ the reference for competitor and API facts; don't re-research what it already an
   **A launchd agent on axiom cannot connect to another LAN machine** (macOS Local Network
   privacy): the same binary works from an SSH shell and gets "no route to host" under launchd.
   Anything new that serpentine-api must reach on the LAN needs a plan for that first.
-- iOS app v0.1.0 in `ios/` (SwiftUI + MapKit, xcodegen; iPhone + iPad split view, Mac Catalyst planned): plan loop / out-and-back from location or
+- iOS app v0.9.0 in `ios/` (SwiftUI + MapKit, xcodegen; iPhone + iPad split view, Mac Catalyst planned): plan loop / out-and-back from location or
   search, charging, map + stats, Apple Maps handoff, GPX share, saved rides with rating/notes/last-ridden
   (ADR-033, local files under Application Support), "find a charger" for a low battery (ADR-034),
   pause a ride and carry on with the rest after a detour (ADR-035), errands on the way — up to six
   reorderable stops Apple Maps is actually told to stop at (ADR-047), **"Julian and back"** — an
   out-and-back to a named place, with a genuinely different way home (ADR-048), and on the Mac
   **"Save GPX to a folder…"** (ADR-049), because macOS's share sheet has no "Save to Files". `make -C ios build|test|run`.
-  On TestFlight since 2026-09-18 (0.1.0 build 99, 2026-10-17) as **"Serpentine EV"** (ASC app id 6813768490;
+  On TestFlight since 2026-09-18 (0.9.0 since 2026-12-04, ADR-052; 0.1.0 build 133 before that) as **"Serpentine EV"** (ASC app id 6813768490;
   home-screen name stays "Serpentine"), internal group "Internal" with automatic distribution. `make -C server test|run|deploy|logs`. No app code yet.
 - GitHub: `git@github.com:phubbard/serpentine.git`, branch `main`.
 - **Ride time is corrected, not GraphHopper's (ADR-045, 2026-11-06).** The engine reports free-flow:

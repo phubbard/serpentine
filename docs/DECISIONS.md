@@ -1845,3 +1845,44 @@ has not been tested, so treat the iPhone improvement as inference rather than a 
 generator, and the symptom presents as "the wrong thing opened" rather than as a layout bug — which
 is why this reached a build. When a control is reported as hard to hit, read the spacing and the
 button style before the gesture handling.
+
+## ADR-052 · 2026-12-04 · 0.9.0 for the public beta, 1.0.0 for GA
+
+**Context.** The app has been 0.1.0 since the first TestFlight upload in September, across 133
+builds. Opening an external TestFlight group (see `docs/GTM.md`) puts the version number in front of
+strangers — dealer customers — rather than two friends who know what it is.
+
+Beta App Review is **per marketing version**: the first build of a version goes to review, later
+builds of the same version do not. So the number chosen here is the number the beta is reviewed
+under, and changing it later costs another review cycle.
+
+**Decision.** 0.9.0 for the public beta. 1.0.0 is reserved for App Store GA, which is gated on the
+calibration rides.
+
+**Why not stay on 0.1.0.** It is accurate about the development history and actively misleading about
+the product. A rider handed a link by a dealer reads "0.1.0" as "barely started, expect it to break",
+which undersells an app that has shipped fifty-odd ADRs' worth of behaviour. The number is marketing
+copy whether or not it was chosen as such.
+
+**Why not go straight to 1.0.0.** The energy model has met a real bike once (ADR-045 addendum), in
+Eco, in traffic, and the highway consumption figure has never been tested at all. 1.0.0 is a claim
+of readiness we cannot support while a wrong charge plan can strand someone. It also spends the
+number: there is exactly one chance to call something 1.0, and it is worth more after calibration.
+
+0.9.0 says "nearly there, and knowingly not finished", which is both true and the right frame for a
+beta tester deciding how much to trust a range estimate.
+
+**The coupling that will break this if forgotten.** `tools/set-testflight-notes.rb` copies the
+`## [X.Y.Z]` section of `ios/CHANGELOG.md` matching `MARKETING_VERSION`. Bumping the version without
+renaming the heading means the script finds no section and the release notes go out empty — silently,
+in the same family as the 4000-character truncation. Both were changed together here:
+`ios/project.yml` and the `## [0.1.0]` heading.
+
+**Consequence to expect on the next upload.** The first 0.9.0 build triggers Beta App Review again,
+roughly a day, even though 0.1.0 builds have been flowing for months. Budget for it rather than
+reading it as a fault.
+
+**What is not settled.** The changelog section carried over from 0.1.0 reads as incremental notes to
+people who already use the app ("Share GPX is easier to hit"), not as an introduction for someone
+who just scanned a QR code at a dealer. Before the external group opens, that section wants
+rewriting as "what this is", not "what changed". Noted, not done.

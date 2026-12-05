@@ -5,7 +5,7 @@ User-facing notes; `make testflight-notes` copies the `## [X.Y.Z]` section for t
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.9.0]
 
 - **Share GPX is easier to hit.** The share button, the Mac's save button and the "sending it to a
   Beeline?" link were stacked two points apart, so reaching for Share GPX often opened the help page

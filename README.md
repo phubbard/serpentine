@@ -47,6 +47,7 @@ Apple Maps handoff; try it at
 - `sync.md`, `android-port-brief.md` — cross-platform parity matrix with the Android port, and the
   scoping doc the Android session reads first
 - `docs/` — roadmap, decisions (ADR-001..051, including what the charging research found and what it
-  rules out), API contract, and `calibration.md`: what the time and energy constants are still
-  estimates of, and what the first logged ride measured them at
+  rules out), API contract, `calibration.md` (what the time and energy constants are still
+  estimates of, and what the first logged ride measured them at), and `GTM.md`: how this gets from
+  an internal TestFlight build to riders, written the day a Zero dealer asked for it
 - `CLAUDE.md` — orientation for agents and future me: architecture, conventions, gotchas

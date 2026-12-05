@@ -14,7 +14,8 @@ axiom and is already platform-agnostic. `docs/API.md` is the contract both clien
 Android port is **a second client**, not a reimplementation. Expect the matrix below to be mostly UI
 and local persistence, and expect the server rows to say "n/a — shared".
 
-**Status (2026-10-05):** Apple side is 0.1.0 build 76 on TestFlight (iOS + iPad + Mac Catalyst),
+**Status (2026-12-04):** Apple side is **0.9.0** (was 0.1.0, bumped for the public beta — ADR-052)
+at build 133 on TestFlight (iOS + iPad + Mac Catalyst),
 internal group only, preparing a public beta. Android side started 2026-10-05 in
 `phubbard/serpentine-android` (private): planning and the ride screen are on `main`, nothing is on
 Play yet, so the Android column has no ✅.
