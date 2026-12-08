@@ -37,7 +37,9 @@ Apple Maps handoff; try it at
   (authored at 1024 px wide, the width WordPress serves; publish the `@2x` file)
 - `ios/AppStore/screenshots/` — App Store screenshots: 6.9" (1320×2868), 6.5" (1284×2778), 13" iPad
   (2064×2752), Mac (2880×1800); `upload/` holds the opaque JPEGs ASC takes
-- `ios/` — the SwiftUI app: one-tap demo rides on famous roads (ADR-043), "find a charger" when the battery is low (chargers ranked by the share
+- `ios/` — the SwiftUI app: a garage of bikes you can type your own numbers into — battery, charge
+  rate, plugs, adapters, and consumption either as Wh per mile or as the range you actually get —
+  one-tap demo rides on famous roads (ADR-043), "find a charger" when the battery is low (chargers ranked by the share
   of the pack needed to reach each, not by distance), errands on the way — up to six reorderable
   stops that Apple Maps is actually told to stop at (ADR-047), out and back to a place you name with
   a different way home (ADR-048), pause a ride mid-route and carry on

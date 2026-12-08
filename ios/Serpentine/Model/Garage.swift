@@ -30,10 +30,13 @@ struct Bike: Codable, Identifiable, Equatable, Sendable {
                     connectors: Array(Set(connectors + adapters)).sorted())
     }
 
-    /// Miles of range the numbers imply, for display. Not a promise — the server's model is
-    /// pessimistic on top of this.
-    var cityRangeMiles: Int { Int((usableKWh / (cityWhPerKM / 1000) / 1.609344).rounded()) }
-    var highwayRangeMiles: Int { Int((usableKWh / (highwayWhPerKM / 1000) / 1.609344).rounded()) }
+    /// Range the numbers imply, in km. Not a promise — the server's model is pessimistic on top of
+    /// this. Kept in SI because the model is; the locale's unit is chosen at the edge, in the view.
+    var cityRangeKM: Double { usableKWh / (cityWhPerKM / 1000) }
+    var highwayRangeKM: Double { usableKWh / (highwayWhPerKM / 1000) }
+
+    var cityRangeMiles: Int { Int((cityRangeKM / 1.609344).rounded()) }
+    var highwayRangeMiles: Int { Int((highwayRangeKM / 1.609344).rounded()) }
 
     static let srs = Bike(name: "Zero SR/S", usableKWh: 15.1,
                           cityWhPerKM: 15.1 / (171 * 1.609344) * 1000,
@@ -91,10 +94,21 @@ struct Bike: Codable, Identifiable, Equatable, Sendable {
     }
 
     /// Mirrors the server's validation (ADR-025), so a bad bike is caught before a ride is planned.
+    ///
+    /// Every rule here has a counterpart in `validate` in `server/vehicle.go`, and the point is that
+    /// the rider learns at the moment of typing rather than from a 400 when they try to plan. Two of
+    /// them were missing until 2026-12-07 and were reachable through the editor's own controls, so
+    /// keep this list and the server's in step when either moves.
     var problem: String? {
         if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give the bike a name." }
         if usableKWh <= 0 || usableKWh > 60 { return "Battery should be between 0 and 60 kWh." }
         if cityWhPerKM <= 0 || highwayWhPerKM <= 0 { return "Range figures must be above zero." }
+        // Server: "consumption above 600 Wh/km is not a motorcycle".
+        if cityWhPerKM > 600 || highwayWhPerKM > 600 {
+            return "That range is too short for the battery — check the figures."
+        }
+        // Server: ACkW must be 0...25.
+        if acKW > 25 { return "A motorcycle's onboard charger isn't above 25 kW." }
         if acKW < 2 && !(connectors + adapters).contains(where: { $0 != "J1772COMBO" && $0 != "CHADEMO" }) {
             return "This bike only fast-charges, and DC stops aren't planned yet."
         }

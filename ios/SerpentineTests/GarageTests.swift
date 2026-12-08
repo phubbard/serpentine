@@ -91,3 +91,79 @@ private func catalogEntry(
     let vehicle = try #require(req.vehicle)
     #expect(vehicle.usableKwh == 8.9 && vehicle.name == "Can-Am Pulse")
 }
+
+// MARK: - The editor's units and bounds (2026-12-07)
+//
+// The garage could always hold every number the model uses, but two of them were only reachable
+// through controls that made them impractical to set, and two bad values were reachable through
+// controls that let you save them. These tests pin the arithmetic and the bounds.
+
+private let us = RoadUnit(kmPerUnit: 1.609344, distance: "mi", consumption: "Wh/mi")
+private let metric = RoadUnit(kmPerUnit: 1, distance: "km", consumption: "Wh/km")
+
+@Test func theGarageFollowsTheLocaleLikeTheRestOfTheApp() {
+    // It showed miles to everyone until now, while Format.nearby already followed the locale.
+    #expect(RoadUnit.current(Locale(identifier: "en_US")).distance == "mi")
+    #expect(RoadUnit.current(Locale(identifier: "de_DE")).distance == "km")
+    // The UK rides in miles, as Format.nearby also decides.
+    #expect(RoadUnit.current(Locale(identifier: "en_GB")).distance == "mi")
+}
+
+@Test func consumptionConvertsBothWaysWithoutDrifting() {
+    // The measured figure from the first calibration ride: ~46 Wh/km.
+    #expect(abs(us.consumption(fromWhPerKM: 46) - 74.03) < 0.01)
+    #expect(metric.consumption(fromWhPerKM: 46) == 46)
+    for unit in [us, metric] {
+        let back = unit.whPerKM(fromConsumption: unit.consumption(fromWhPerKM: 46))
+        #expect(abs(back - 46) < 1e-9, "\(unit.consumption) should round-trip")
+    }
+}
+
+@Test func rangeAndConsumptionAreOneValueSeenTwoWays() {
+    // The SR/S catalogue entry: 15.1 kWh, 171 city miles.
+    let wh = us.whPerKM(usableKWh: 15.1, range: 171)
+    #expect(abs(us.range(usableKWh: 15.1, whPerKM: wh) - 171) < 1e-6)
+    // Editing one must move the other, or the two rows would disagree on screen.
+    #expect(abs(us.consumption(fromWhPerKM: wh) - 88.3) < 0.1)
+}
+
+@Test func aBiggerBatteryGoesFurtherAtTheSameConsumption() {
+    // The right way round: the battery row moves range and leaves consumption alone.
+    let wh = us.whPerKM(usableKWh: 15.1, range: 171)
+    let bigger = us.range(usableKWh: 17.3, whPerKM: wh)
+    #expect(bigger > 171)
+    #expect(abs(bigger - 196) < 1)
+}
+
+@Test func anEmptyOrZeroFigureCannotDivideByZero() {
+    #expect(us.range(usableKWh: 15.1, whPerKM: 0) == 0)
+    #expect(us.whPerKM(usableKWh: 15.1, range: 0) == 0)
+    #expect(us.whPerKM(fromConsumption: 0) == 0)
+}
+
+// The two validation gaps. Both were reachable through the editor's own controls and both were
+// caught only by the server, as a 400 at plan time — which ADR-025 says is the thing to avoid.
+@Test func anImpossiblyShortRangeIsCaughtBeforePlanning() {
+    // What the old stepper's floor of 5 miles produced on a big pack.
+    var bike = Bike.srs
+    bike.cityWhPerKM = us.whPerKM(usableKWh: bike.usableKWh, range: 5)
+    #expect(bike.cityWhPerKM > 600, "precondition: this is the server's limit")
+    #expect(bike.problem != nil, "the server would 400 on this; the app must say so first")
+}
+
+@Test func anImplausibleOnboardChargerIsCaughtBeforePlanning() {
+    var bike = Bike.srs
+    bike.acKW = 30 // the old stepper allowed up to 60; the server's limit is 25
+    #expect(bike.problem != nil)
+    bike.acKW = 25
+    #expect(bike.problem == nil, "25 kW is the server's limit, so it must be allowed")
+}
+
+@Test func aGoodBikeStillPasses() {
+    // Paul's actual bike (zero-srs-2020), so the guards above cannot have been set too tight.
+    let bike = Bike(name: "Zero SR/S 2020", usableKWh: 12.2,
+                    cityWhPerKM: 12.2 / (140 * 1.609344) * 1000,
+                    highwayWhPerKM: 12.2 / (95 * 1.609344) * 1000,
+                    acKW: 6.0, dcKW: 0, connectors: ["J1772"])
+    #expect(bike.problem == nil)
+}
