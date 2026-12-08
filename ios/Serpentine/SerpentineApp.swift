@@ -70,6 +70,10 @@ struct RootView: View {
             planner.charging = true
             if ProcessInfo.processInfo.arguments.contains("-outAndBack") { planner.mode = .outAndBack }
             if ProcessInfo.processInfo.arguments.contains("-timeBudget") { planner.budget = .time }
+            // -formOnly stops short of planning, so the plan form itself can be captured with a
+            // start and charging already chosen. A fresh install shows "No start chosen" with
+            // charging off: an honest first-run state, and a poor screenshot.
+            if ProcessInfo.processInfo.arguments.contains("-formOnly") { return }
             await planner.plan()
         }
         #endif
