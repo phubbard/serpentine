@@ -102,6 +102,14 @@ path never reaches axiom. Gotchas from putting it there (2026-11-16):
   terminal-launched processes are exempt; an unsigned binary would need re-approving in System
   Settings after every build. This is why the tile path is served on the Pi and not relayed by
   serpentine-api.
+- **`make deploy` reported "service did not come back up" on a deploy that worked** (2026-12-07).
+  The liveness pre-check ran `pgrep` in the same breath as `launchctl bootstrap` and lost the race
+  with the exec: `launchctl print` showed `state = running`, `/v1/health` served the new version
+  stamp, and the process was ten seconds old. The target already had a patient ten-second health
+  check two lines further down — the flaky pre-check was aborting before the good check ever ran.
+  It now polls for five seconds like everything else. **Before re-running a deploy that reports
+  failure, check `/v1/health`'s version stamp**: a redeploy of an already-live binary is another
+  bootout, and that is the window ADR-030's retry loop exists for.
 - After any change, compare the deployed block with the repo file byte for byte and check a live
   request for each path shape, including the ones that must 404.
 

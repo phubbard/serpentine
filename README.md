@@ -28,8 +28,8 @@ Apple Maps handoff; try it at
   Apple Maps handoff, GPX (`?for=all` carries route + charge stops; ADR-041), the
   vehicle catalog (`vehicles.json`, served at `/v1/vehicles`), browser test page
   with a map (vendored Leaflet and MapLibre GL, vector tiles from our own tile server)
-- `infra/` — GraphHopper 11 motorcycle profile (whole-US graph), docker-compose, Caddy site block,
-  setup + smoke tests
+- `infra/` — GraphHopper 11, two profiles in one whole-US graph (`motorcycle` for the curvy rides,
+  `direct` for "just get me there"; ADR-031), docker-compose, Caddy site block, setup + smoke tests
 - `demo/`, `tools/` — a hardwired demo ride, the script that routes it, `calibrate_ride.py`, which
   fits the ride-time and energy models against a logged GPX and the bike's own logs,
   `errand_ride.py`, which measures how much of a ride's curvy road survives having errands in it, and
