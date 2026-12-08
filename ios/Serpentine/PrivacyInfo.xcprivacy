@@ -1,11 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Serpentine's privacy manifest. No tracking, no collected data types: the app talks to
-  serpentine.phfactor.net (route planning; the request carries the start point and is never stored
-  or logged server-side) and to Apple's own MapKit services, nothing else.
+  Serpentine's privacy manifest. Keep it in step with docs/privacy-label.md, which derives both
+  this file and the App Store Connect App Privacy answers from the code; if they disagree, one of
+  them is a false promise.
 
-  Required-reason APIs: UserDefaults (@AppStorage for plan preferences), CA92.1.
-  Add FileTimestamp C617.1 / DiskSpace E174.1 if saved rides start writing files.
+  No tracking. The app talks to serpentine.phfactor.net (route planning) and to Apple's own MapKit
+  services, and nothing else.
+
+  Two collected data types, both App Functionality, neither linked to an identity nor used for
+  tracking:
+
+    PreciseLocation  the start point (and any end, via, stops or turnaround) is sent to plan the
+                     ride, and the resulting plan — which contains the route — is held in server
+                     memory for 24 hours (planCacheTTL). That cache is the whole reason this is
+                     "collected" under Apple's definition rather than data serviced in real time
+                     and forgotten. Request bodies are never written to disk or to any log.
+
+    UserID           the ADR-053 per-install UUID, invented on the device, derived from nothing,
+                     cleared when the app is deleted. The server keeps only a per-process salted
+                     hash of it, as a rate-limit bucket key, and nothing counts installs.
+
+  A typed place-search query is NOT collected: MKLocalSearch sends it to Apple, it never reaches
+  our server, and we do not store or forward it. Same for map tiles. Saved rides, ratings, notes
+  and last-ridden dates are local files and never leave the device.
+
+  Required-reason APIs: UserDefaults (@AppStorage for plan preferences, plus the install id),
+  CA92.1. Checked again 2026-12-07 now that saved rides write files (ADR-033): the app reads no
+  file timestamps and no disk space, so C617.1 and E174.1 are still not needed. Re-check if it
+  ever sorts by a file's modification date rather than by a date it stored itself.
 -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -26,6 +48,31 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePreciseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

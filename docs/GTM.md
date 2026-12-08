@@ -96,7 +96,7 @@ expected.
 | Beta App Review | First build of the marketing version | **Required**, automatic on adding the build to the group, roughly a day. Note Apple limits builds submitted to TestFlight review per 24 h, so don't plan to iterate through it. |
 | Beta description + feedback email | ASC, required for external testing | The feedback email is the only support channel the beta has. Use one you'll actually read. |
 | New screenshots | `about.html` and ASC | The plan-screen shot predates ADR-047, ADR-048 and ADR-049. House rule: the screenshot ships with the feature. `-screenshotPlan` + `simctl status_bar` does this without tapping. |
-| App Privacy label | Technically a GA gate | Do it now anyway: the answers are already written, in prose, on `privacy.html`. |
+| App Privacy label | Technically a GA gate | **Answers are written and derived from the code: `docs/privacy-label.md`.** Two data types only — Precise Location and the ADR-053 install id, both App Functionality, neither linked nor tracking. Browser-only: the ASC API has no App Privacy resource (verified 2026-12-07). |
 
 **The agreements trap, since it will bite again.** Signing and uploading are gated by two *different*
 Apple agreements in two *different* places, and both report themselves as something else — the
@@ -207,7 +207,7 @@ Dates are mine, not commitments, and they assume evenings rather than days.
 - ~~Decide the beta version number~~ — done, 0.9.0 (ADR-052).
 
 **Next week (to 2026-12-18)**
-- Beta description, feedback email, App Privacy label.
+- Beta description, feedback email, App Privacy label (answers ready in `docs/privacy-label.md`; Paul enters them — browser-only).
 - External group, public link with a low cap, first Beta App Review submission.
 - Paul: calibration ride 1 (Sport, Sunday morning).
 

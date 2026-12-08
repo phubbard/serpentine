@@ -52,6 +52,8 @@ Apple Maps handoff; try it at
   history)
 - `docs/` — roadmap, decisions (ADR-001..053, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
-  estimates of, and what the first logged ride measured them at), and `GTM.md`: how this gets from
-  an internal TestFlight build to riders, written the day a Zero dealer asked for it
+  estimates of, and what the first logged ride measured them at), `privacy-label.md` (the App
+  Store and Play privacy answers, derived from the code rather than the marketing), and `GTM.md`:
+  how this gets from an internal TestFlight build to riders, written the day a Zero dealer asked
+  for it
 - `CLAUDE.md` — orientation for agents and future me: architecture, conventions, gotchas
