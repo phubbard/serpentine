@@ -12,6 +12,8 @@
 #   make upload-testflight-mac  Catalyst archive → .pkg → altool upload (never in parallel with iOS)
 #   make testflight-notes       CHANGELOG [VERSION] → TestFlight What-to-Test + beta-group distribution
 #                               (MIN_BUILDS=2 when both an .ipa and a .pkg are coming)
+#   make screenshots-jpeg       captured PNGs → the opaque JPEGs ASC accepts (6.5" derived from 6.9")
+#   make screenshots-upload     push every size to App Store Connect, in filename order
 #
 # One-time: brew install xcodegen; cp Serpentine.local.xcconfig.sample Serpentine.local.xcconfig
 
@@ -189,6 +191,24 @@ testflight-notes: verify-testflight
 testflight-groups:
 	@ruby tools/set-testflight-notes.rb --key-id "$(APP_STORE_KEY_ID)" --issuer "$(APP_STORE_ISSUER_ID)" \
 	    --bundle-id "$(APP_BUNDLE_ID)" --list-groups
+
+# App Store screenshots. Capturing them was already scripted (Debug builds take -screenshotPlan);
+# getting them to Apple was not, which is half of why the published set went eleven weeks and
+# fourteen ADRs stale. "Ship a feature, update the shop window" needs both halves to be one command.
+screenshots-jpeg:
+	@tools/make-upload-jpegs.sh $(SIZE)
+
+# Uploads replace what is there: without --replace the script refuses a non-empty set, because
+# re-uploading the same images silently doubles them in the listing rather than overwriting.
+screenshots-upload:
+	@ruby tools/asc-screenshots.rb --platform IOS --set APP_IPHONE_67 \
+	    --dir AppStore/screenshots/6.9/upload --replace
+	@ruby tools/asc-screenshots.rb --platform IOS --set APP_IPHONE_65 \
+	    --dir AppStore/screenshots/6.5/upload --replace
+	@ruby tools/asc-screenshots.rb --platform IOS --set APP_IPAD_PRO_3GEN_129 \
+	    --dir AppStore/screenshots/13/upload --replace
+	@ruby tools/asc-screenshots.rb --platform MAC_OS --set APP_DESKTOP \
+	    --dir AppStore/screenshots/mac/upload --replace
 
 clean:
 	@rm -rf $(BUILD_DIR)

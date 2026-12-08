@@ -36,7 +36,9 @@ Apple Maps handoff; try it at
   `arch_diagram.py`, which regenerates the architecture diagram in `docs/img/`
   (authored at 1024 px wide, the width WordPress serves; publish the `@2x` file)
 - `ios/AppStore/screenshots/` — App Store screenshots: 6.9" (1320×2868), 6.5" (1284×2778), 13" iPad
-  (2064×2752), Mac (2880×1800); `upload/` holds the opaque JPEGs ASC takes
+  (2064×2752), Mac (2880×1800); `upload/` holds the opaque JPEGs ASC takes. `make -C ios
+  screenshots-jpeg` converts the captures (6.5" is padded down from the 6.9" ones, never stretched);
+  `make -C ios screenshots-upload` pushes every size to App Store Connect in filename order
 - `ios/` — the SwiftUI app: a garage of bikes you can type your own numbers into — battery, charge
   rate, plugs, adapters, and consumption either as Wh per mile or as the range you actually get —
   one-tap demo rides on famous roads (ADR-043), "find a charger" when the battery is low (chargers ranked by the share
