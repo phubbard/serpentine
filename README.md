@@ -11,8 +11,9 @@ quick way plus however long you'll spend on better roads. For the trips that are
 (the helmet shop, the dealer), "just get me there" takes the freeway and still plans the charging.
 Quoted times allow for the signals, junctions and tight corners on the roads it actually picked
 rather than the free-flow figure most planners show — about a sixth more on a rural ride, closer to
-a third through town (ADR-045). Status: routing engine and API running in-house; app v0.1 on TestFlight (build 128) for iPhone, iPad
-and Mac as "Serpentine EV". Product page: <https://serpentine.phfactor.net/v1/about>; support:
+a third through town (ADR-045). Status: routing engine and API running in-house; app v0.9.0 on
+TestFlight for iPhone, iPad and Mac as "Serpentine EV", internal testers only — the public beta is
+the next step (ADR-052). Product page: <https://serpentine.phfactor.net/v1/about>; support:
 <https://serpentine.phfactor.net/v1/support>; privacy policy: <https://serpentine.phfactor.net/v1/privacy>. `serpentine-api` plans
 point-to-point rides, scored loops and out-and-backs with charge stops (plus backup chargers) and an
 Apple Maps handoff; try it at
@@ -47,7 +48,7 @@ Apple Maps handoff; try it at
 - `sync.md` — cross-platform parity matrix with the Android client, and the shared notes each side
   owes the other (`android-port-brief.md` beside it is the retired pre-port scoping doc, kept as
   history)
-- `docs/` — roadmap, decisions (ADR-001..051, including what the charging research found and what it
+- `docs/` — roadmap, decisions (ADR-001..052, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
   estimates of, and what the first logged ride measured them at), and `GTM.md`: how this gets from
   an internal TestFlight build to riders, written the day a Zero dealer asked for it
