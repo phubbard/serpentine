@@ -5,6 +5,35 @@ operations only (ADR-026) and anything unrecognised is tallied as `other`. A hea
 request field deliberately: the plan cache key hashes the request body, so a field there would split
 the cache per platform for identical rides.
 
+`POST /plan` and `POST /reach` additionally carry three headers (ADR-053). All are optional; the
+test page and `curl` send none and are never gated.
+
+| Header | Example | Meaning |
+|---|---|---|
+| `X-Serpentine-Build` | `139` | Monotonic build number. The **only** thing a version floor compares. |
+| `X-Serpentine-Version` | `0.9.0` | Marketing version, for the message a blocked rider is shown. |
+| `X-Serpentine-Install` | `3f2504e0-4f89-41d3-9a0c-0305e82c3301` | Per-install UUIDv4, generated on the device. |
+
+**Build, not marketing version.** ADR-052 moved iOS from 0.1.0 to 0.9.0 in one release, so the
+marketing version is a label, not an ordering. Build numbers are per repository (`git rev-list
+--count`), so iOS 139 and Android 40 are not comparable and floors are set per platform.
+
+A build below the platform's floor gets **`426 Upgrade Required`**:
+
+```json
+{"error": "this version of Serpentine is too old to plan rides; please update",
+ "min_build": 140, "your_build": 139, "platform": "ios"}
+```
+
+Both floors are **0 today**, so nothing is turned away. A client that sends a known platform and no
+build counts as build 0 and falls under any floor that is set — so **a client that omits
+`X-Serpentine-Build` will be the first thing cut off** the day one is raised. Send it.
+
+`X-Serpentine-Install` adds a second rate-limit bucket (ADR-030's limits, applied per install as
+well as per address); it never replaces the address limit, because a client-supplied id can be
+rotated. The server keeps only a salted hash, in memory, with a per-process salt. It must not be
+sent on any other endpoint, must not be derived from a device identifier, and must not be counted.
+
 Base: `https://serpentine.phfactor.net/v1` (LAN: `http://axiom:8990/v1`). JSON. **No auth**
 (ADR-011). Coordinates are `[lon, lat]` everywhere (GraphHopper convention) **except** inside the
 Maps URLs, which Apple and Google want as `lat,lon`. Implemented in `server/`; this file is the

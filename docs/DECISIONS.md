@@ -1886,3 +1886,87 @@ reading it as a fault.
 people who already use the app ("Share GPX is easier to hit"), not as an introduction for someone
 who just scanned a QR code at a dealer. Before the external group opens, that section wants
 rewriting as "what this is", not "what changed". Noted, not done.
+
+## ADR-053 · 2026-12-07 · The apps say which build they are and which install they are
+
+**Context.** Two things the server cannot currently do, and one deadline.
+
+It cannot tell an old app from a new one. Every client is anonymous beyond
+`X-Serpentine-Platform`, so there is no way to retire a build whose API contract has moved, and no
+way to tell a rider "update" — they just get an error they cannot act on. TestFlight hides this,
+because external builds expire after 90 days and stale clients die on their own. An App Store
+install does not expire, so this becomes real at GA, not at beta.
+
+It cannot tell two riders apart behind one address. ADR-030's limiter keys on the forwarded
+address, which is the right default and wrong in both directions for the case now arriving: a
+dealer's wifi puts every rider on one address, where they throttle each other, and a phone changes
+address with the cell it is on, where the limit stops applying at all.
+
+**The deadline is the public TestFlight link.** An install cannot be identified retroactively.
+Installs that predate an install id are indistinguishable from each other forever. If the free app
+ever acquires a paid tier, the only way to honour "people who were here first keep what they had"
+is for the id to already exist. Adding it in a later release grandfathers nobody.
+
+**Decision.** Three headers on the two planning calls, beside the platform header that already
+exists:
+
+| Header | Meaning |
+|---|---|
+| `X-Serpentine-Build` | monotonic build number — the only thing a version gate compares |
+| `X-Serpentine-Version` | marketing version, for the message a blocked rider is shown |
+| `X-Serpentine-Install` | per-install UUIDv4, generated on the device |
+
+A version floor per platform (`-min-build-ios`, `-min-build-android`, both 0 and inert today)
+answers `426 Upgrade Required` with a body naming the floor and the client's own build, so the app
+can say something useful. The install id adds a **second** rate-limit bucket; it never replaces the
+address one.
+
+**Gate on the build number, not the marketing version.** ADR-052 moved this app from 0.1.0 to 0.9.0
+in a single release. The marketing version is a label chosen for riders and is not ordered; the
+build is `git rev-list --count`, monotonic by construction. It is also per repository — iOS counts
+its commits, Android counts its own — so iOS 139 and Android 40 are not comparable and the floor is
+per platform. A known platform sending no build counts as build 0 and falls under any floor, which
+is correct: an app that predates this ADR is older than any floor worth setting.
+
+**No `max` version.** A ceiling would brick the newest client whenever the server lagged a deploy,
+which is a normal state during a release. A blocklist of specific bad builds does the real job and
+has no such failure mode. Not built; noted as the shape to use.
+
+**Enforced in middleware, never in a response body.** Plan responses are cached by `cacheKey`, so a
+policy baked into a body would need a cache flush to change. The gate runs before the rate limiter
+too: an outdated client should not spend a rider's budget on requests that were never going to be
+answered.
+
+**What the install id is, and what it must never become.** A random v4 UUID made on the device,
+derived from nothing — not `identifierForVendor`, not the advertising id, not the hardware — so it
+links to nothing else and cannot be recomputed by anyone. It lives in `UserDefaults`, which iOS
+clears on delete, so it is per *install*, not per device. The server keeps only a salted hash, in
+memory, with a per-process salt it throws away at restart, exactly as ADR-030's address limiter
+already does. Nothing counts distinct installs, nothing writes one to disk, and nothing ties one to
+a route, a place or a saved ride. It rides on the two planning calls only; the catalogues and the
+GPX download do not need it, and sending an identifier on a request that has no use for it is the
+habit this app exists to avoid.
+
+**It costs the privacy label, and that is the real price.** A stable per-install identifier sent
+with every planning request is an identifier in Apple's taxonomy and must be declared. The App
+Privacy label was still unfilled when this was decided (`docs/GTM.md`), so the honest declaration
+goes in with it rather than as an amendment — which is why this landed before the label and not
+after. `privacy.html` now says plainly what the id is, what it is for, and that it is not analytics.
+
+**Not on the web page.** On `/v1/` an install id would be a `localStorage` identifier — a tracking
+cookie, consent-triggering for EU visitors — on the one page whose whole argument is that it loads
+and stores nothing. The test page stays on the address limit, and its "version" is the server's own
+build, which the server already knows.
+
+**The table has to be bounded.** An install id is client-supplied, so an abuser can mint a fresh
+one per request, and an unbounded map keyed on attacker-controlled values is a memory exhaustion
+bug, not a rate limiter. Past `maxInstallBuckets` the server stops creating install buckets and
+falls back to the address limit — the protection that existed before this ADR and still has the
+last word.
+
+**What is not done.** No payment code, no tier, no entitlement, and no decision that there will
+ever be one — this is the hook, not the feature (ADR-044 still stands: free, donation-supported).
+The app shows the server's 426 message like any other error rather than a dedicated update screen.
+And `/stats` gained no new counter: a blocked client is counted as a bad request, because a counter
+of its own means a column, a migration and a dashboard change, which is worth doing the day a floor
+is actually set and someone wants to watch it fall.

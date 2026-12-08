@@ -233,8 +233,13 @@
           passed on.</li>
         <li><b>The logs can't point at you.</b> The access log keeps the time, which request it was
           and half an IP address — no routes, no locations, no browser details — and is deleted after
-          30 days. Rate limiting keys on a scrambled address that changes whenever the server
-          restarts.</li>
+          30 days. Rate limiting keys on a scrambled address, and on a scrambled copy of a random
+          number the app invents for itself the first time you use it; both change whenever the
+          server restarts and neither is written down. That number is made up on your phone rather
+          than taken from it, so it is not you, not your device, and not linked to anything you do
+          anywhere else &mdash; it is there to stop one busy app crowding out everyone on the same
+          connection, and to tell an old app to update. The <a href="/v1/privacy">privacy policy</a>
+          spells it out.</li>
         <li><b>Saved rides stay on the device.</b> Never uploaded. There is no account to sync them
           to; deleting the app deletes them.</li>
         <li><b>Chargers without naming you.</b> With charging on, my server — not your phone — asks

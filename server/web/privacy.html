@@ -46,8 +46,20 @@ are spelled out below.</p>
     point (your location or a place you searched for), the kind of ride, distance, twistiness,
     direction and, if you turned on charging, your starting battery level, over HTTPS to
     <code>serpentine.phfactor.net</code>. That server is run by Paul Hubbard, an individual developer,
-    on his own hardware. There is no account and nothing that identifies you or your device in the
-    request.</li>
+    on his own hardware. There is no account and no sign-in, and nothing in the request is taken
+    from your device or its identifiers &mdash; but a ride request does carry an install number, which
+    the next point explains.</li>
+  <li><b>An install number, to Serpentine's server.</b> When you tap Plan, the request also carries a
+    random number the app invents the first time you use it, and which app version you are running.
+    The number is made up on your phone and is <em>not</em> derived from anything &mdash; not your
+    device's identifiers, not your hardware, not an advertising id &mdash; so it is not linked to you,
+    to any other app, or to anything you do anywhere else, and nobody can work it out from your
+    device. It is used for two things: stopping one busy app from crowding out everyone else sharing
+    an internet connection, and telling an out-of-date app that it needs updating. The server keeps
+    it only scrambled, only in memory, and forgets it whenever the server restarts. It is never
+    written to disk, never logged, and never attached to your routes or your saved rides. It is not
+    analytics: nothing counts how many people use the app, how often, or who. Deleting the app
+    deletes the number, and reinstalling makes a new one.</li>
   <li><b>What the server keeps.</b> The planned ride (including its start point and route) stays in
     the server's memory for up to 24 hours so that "Share GPX" and repeat requests work, then it is
     discarded. It is never written to disk, never logged and never shared, except as below.</li>

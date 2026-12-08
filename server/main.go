@@ -93,6 +93,7 @@ type server struct {
 	cache    *planCache
 	reach    *reachCache
 	limits   *limiter
+	clients  clientPolicy // version floor per platform; empty means nothing is turned away
 	stats    *metrics
 	log      *slog.Logger
 }
@@ -107,11 +108,20 @@ func main() {
 	statsDB := flag.String("stats-db", envOr("SERPENTINE_STATS_DB", ""), "SQLite file for hourly counters (empty: memory only)")
 	stationsFile := flag.String("stations-file", envOr("SERPENTINE_STATIONS", ""), "local copy of NREL's stations, refreshed daily (empty: call the API per plan)")
 	tileServer := flag.String("tile-server", envOr("SERPENTINE_TILES", ""), "our vector tile server, e.g. https://tiles.phfactor.net (enables /v1/tiles)")
+	// Version floors, per platform and in build numbers (ADR-053). 0 turns nobody away, which is
+	// what ships: these exist so a floor can be raised without an app change, the day one is
+	// needed. Build numbers are per repository and not comparable across platforms.
+	minBuildIOS := flag.Int("min-build-ios", 0, "oldest iOS build allowed to plan (0: no floor)")
+	minBuildAndroid := flag.Int("min-build-android", 0, "oldest Android build allowed to plan (0: no floor)")
 	flag.Parse()
 
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	s := &server{gh: newGHClient(strings.TrimRight(*ghURL, "/")), cache: newPlanCache(500, planCacheTTL),
 		reach: newReachCache(200, reachTTL), stats: newMetrics(), limits: newLimiter(), log: log}
+	s.clients = clientPolicy{minBuild: map[string]int{"ios": *minBuildIOS, "android": *minBuildAndroid}}
+	if *minBuildIOS > 0 || *minBuildAndroid > 0 {
+		log.Info("client version floor", "ios", *minBuildIOS, "android", *minBuildAndroid)
+	}
 	if *tileServer != "" {
 		s.tiles = newTileProxy(*tileServer)
 		s.tiles.stats = s.stats
@@ -257,9 +267,9 @@ func (s *server) routes() http.Handler {
 	// password to leak (ADR-026).
 	mux.HandleFunc("GET /stats", servePage(statsPage))
 	mux.HandleFunc("GET /stats.json", s.handleStats)
-	mux.HandleFunc("POST /v1/plan", s.limitPlans(s.handlePlan))
+	mux.HandleFunc("POST /v1/plan", s.requireSupportedClient(s.limitPlans(s.handlePlan)))
 	// Shares the plan limiter on purpose: one reach costs several routes (ADR-034).
-	mux.HandleFunc("POST /v1/reach", s.limitPlans(s.handleReach))
+	mux.HandleFunc("POST /v1/reach", s.requireSupportedClient(s.limitPlans(s.handleReach)))
 	mux.HandleFunc("GET /v1/plan/{file}", s.handleGPX)
 	return s.logRequests(mux)
 }

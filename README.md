@@ -3,7 +3,9 @@
 Curvy-road motorcycle ride planner for iPhone, iPad and Mac (Catalyst). Favours roads with plentiful turns, moderate speeds and
 minimal traffic over minimum time; plans charge stops for electric bikes; generates loops and out-and-back
 rides; hands off to Apple Maps for voice navigation. Free: no subscription, no in-app purchases, no
-ads and no analytics — donation-supported (ADR-044).
+ads and no analytics — donation-supported (ADR-044). The app sends its build number and a random
+install number it invents itself, used to rate-limit and nothing else (ADR-053); the
+[privacy policy](https://serpentine.phfactor.net/v1/privacy) says exactly what that is and is not.
 
 Plan by distance, by the time you have ("two hours on Saturday"), by naming where you're going
 ("Julian and back", and it finds a different way home), or A→B with a detour budget — the
@@ -48,7 +50,7 @@ Apple Maps handoff; try it at
 - `sync.md` — cross-platform parity matrix with the Android client, and the shared notes each side
   owes the other (`android-port-brief.md` beside it is the retired pre-port scoping doc, kept as
   history)
-- `docs/` — roadmap, decisions (ADR-001..052, including what the charging research found and what it
+- `docs/` — roadmap, decisions (ADR-001..053, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
   estimates of, and what the first logged ride measured them at), and `GTM.md`: how this gets from
   an internal TestFlight build to riders, written the day a Zero dealer asked for it

@@ -15,9 +15,9 @@ the reference for competitor and API facts; don't re-research what it already an
 
 - Feasibility done. GraphHopper serving on axiom:8989 (first good import 2026-09-18); loops 35–200 ms.
 - Donation-ware since 2026-10-27 (ADR-044): free app, no payment code anywhere in the client. The
-  coffee link is **pending** — `buymeacoffee.com/phfactor` is unclaimed, so the three web pages say
-  a donation page is coming rather than linking a 404 (2026-10-30). Claiming the handle is a
-  one-line edit to `about.html`, `support.html` and `privacy.html` plus `make -C server deploy`.
+  coffee link is **live** — `buymeacoffee.com/phfactor`, claimed 2026-12-04, linked from
+  `about.html` and `support.html` and explained in `privacy.html` (it is a different company's site,
+  so the policy says so). Still no payment code on either client: the ask is a link on the web.
 - **The bike exists** (2026-10-29): a 2020 SR/S ZF14.4 Premium, pack replaced 2025, under 5000 mi.
   It is *not* the bike the defaults model — 14.4 kWh max / 12.2 nominal against the current SR/S's
   17.3 / 15.1, and 6.0 kW charging against 6.6. Catalogue entry `zero-srs-2020` added 2026-10-30.
@@ -89,6 +89,26 @@ the reference for competitor and API facts; don't re-research what it already an
   min it spent 0.0/2.8/0.8 — because it only picks among paths between fixed endpoints. Needs a
   `ghPath` stitch, which nothing does yet. `tools/errand_ride.py` reproduces it. Sobering number:
   3.2 % curvy was the *ceiling* at 120 km from Clairemont, so check the region before promising.
+- **The apps say which build they are and which install they are (ADR-053, 2026-12-07).** Three
+  headers beside the ADR-038 platform one, on `/v1/plan` and `/v1/reach` only:
+  `X-Serpentine-Build`, `X-Serpentine-Version`, `X-Serpentine-Install`. The gate compares **build**,
+  never the marketing version — ADR-052 moved 0.1.0 → 0.9.0 in one release, so that string is a
+  label, not an ordering — and build is per repository, so `-min-build-ios` and `-min-build-android`
+  are separate flags, **both 0 today, gating nobody**. Under a floor it is `426` in middleware, not a
+  field in the plan body, because plan responses are cached by `cacheKey` and a policy in a body
+  would need a cache flush; it runs before the rate limiter so a refused client spends no budget.
+  **No `max` version**, deliberately: a ceiling bricks the newest client every time the server lags a
+  deploy, which is normal during a release — a blocklist of specific bad builds does that job.
+  The install id is a device-made v4 UUID in `UserDefaults`, derived from **nothing** (not
+  `identifierForVendor`, not the advertising id, not the hardware), and exists because an install
+  cannot be identified retroactively: if the terms ever change, grandfathering early riders is only
+  possible if the id already predates the need. The server keeps it as a salted hash it forgets at
+  restart and uses it as an *additional* rate-limit bucket (cap `maxInstallBuckets = 50000`; past
+  that, stop creating buckets) — the address limit still has the last word, because a client-supplied
+  id can be rotated. **Nothing counts distinct installs and nothing may start to.** Not on the web
+  page: a localStorage id would be a tracking cookie on the one page whose argument is that it stores
+  nothing. `privacy.html` and `about.html` were rewritten the same day — the old sentence "nothing
+  that identifies you or your device in the request" had become false.
 - **"Julian and back" is `out_and_back` + `turnaround`, never A→B with a stop (ADR-048, 2026-11-30).**
   The server has taken a named turnaround since ADR-015 — only the client was missing, and the demo
   rides already sent one. Measured Clairemont → Julian: the right mode retraces **2.1 km of 202**,

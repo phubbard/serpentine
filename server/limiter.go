@@ -28,6 +28,11 @@ const (
 	plansPerMinute   = 20              // a rider plans a handful of rides; a script plans thousands
 	planBurst        = 8
 	limiterIdleAfter = 15 * time.Minute
+	// An install id is client-supplied, so an abuser can mint a fresh one per request. The
+	// address bucket is bounded by the number of real addresses; the install bucket is bounded
+	// by nothing but this. Past the cap we stop creating install buckets and fall back to the
+	// address limit, which is the one that was protecting the machine before ADR-053 anyway.
+	maxInstallBuckets = 50000
 )
 
 // bucket is a token bucket per caller. Keys are salted hashes, never addresses (see clientKey).
@@ -83,11 +88,25 @@ func (l *limiter) clientKey(r *http.Request) uint64 {
 
 // allow spends a token for this caller, reporting how long until the next one if empty.
 func (l *limiter) allow(key uint64) (bool, time.Duration) {
+	return l.spend(key, false)
+}
+
+// allowCapped is allow for a key an abuser can invent at will. It refuses to grow the table past
+// maxInstallBuckets, letting the request through on the address limit alone rather than letting a
+// rotating id exhaust memory — the failure that matters is the machine, not the budget.
+func (l *limiter) allowCapped(key uint64) (bool, time.Duration) {
+	return l.spend(key, true)
+}
+
+func (l *limiter) spend(key uint64, capped bool) (bool, time.Duration) {
 	now := time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	b, ok := l.buckets[key]
 	if !ok {
+		if capped && len(l.buckets) >= maxInstallBuckets {
+			return true, 0
+		}
 		b = &tokenBucket{tokens: l.burst, last: now}
 		l.buckets[key] = b
 	}
@@ -156,6 +175,20 @@ func (s *server) limitPlans(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusTooManyRequests,
 				"you're planning faster than we can ride; try again in a moment")
 			return
+		}
+		// A second budget, per install (ADR-053). Both must pass, and this one never replaces
+		// the address check: an id the client invents could otherwise be rotated to escape it.
+		// What it buys is the two cases an address cannot see — a dealer's wifi, where every
+		// rider shares one address and would throttle the others, and a phone whose address
+		// changes with the cell it is on.
+		if key, ok := s.limits.installKey(readClient(r).Install); ok {
+			if ok, retry := s.limits.allowCapped(key); !ok {
+				s.stats.failure("throttled")
+				w.Header().Set("Retry-After", retryAfterSeconds(retry))
+				writeError(w, http.StatusTooManyRequests,
+					"you're planning faster than we can ride; try again in a moment")
+				return
+			}
 		}
 		if !s.limits.acquire(r.Context().Done()) {
 			s.stats.failure("busy")

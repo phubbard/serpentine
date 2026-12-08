@@ -27,6 +27,13 @@ stops, named turnarounds, demo rides, the separated export help, 0.9.0): the who
 better on Android, plus the Play listing text, Data safety answers and store screenshots under
 `docs/play/`. Nothing is on Play yet, so the Android column still has no ✅.
 
+**One item is outstanding on Android as of 2026-12-07:** the three client headers of ADR-053
+(`X-Serpentine-Build`, `-Version`, `-Install`). The server takes them now and gates nobody, so
+nothing is broken while they are missing — but a build that sends a platform and no build number
+counts as build 0 and is under any floor that is ever set. Details in
+[For the Android side](#for-the-android-side); it also has to be answered on Play's Data safety
+form, so it is not purely a client change.
+
 **The coffee link is live** (`buymeacoffee.com/phfactor`, claimed 2026-12-04). Both clients reach it
 the same way — through the product page their About screen links — so there was nothing to ship in
 either app, and there still isn't: ADR-044 forbids payment code in the client.
@@ -146,6 +153,7 @@ damage on a genuine ride is bounded by what it can do between consecutive stops.
 | Rate limits | `serpentine-api` | 24 in flight, 20/min per caller, 429 + `Retry-After`. **Both clients must handle 429 gracefully** and respect `Retry-After`. One `/v1/reach` call costs the server several routes, so it is not one unit of budget. |
 | Health + ops dashboard | axiom, Pi watch | ADR-037. LAN-only. |
 | Platform counts | `serpentine-api` | ADR-038, server from 2026-10-07. Tallies which kind of device asked, per hour. Android sends `android` on every request from 2026-10-22. |
+| Version floor + install id | `serpentine-api` | ADR-053, server from 2026-12-07. `X-Serpentine-Build` / `-Version` / `-Install` on `/v1/plan` and `/v1/reach`; `426` under a floor. **No floor is set on either platform**, and floors are per platform because build numbers are per repository. See [For the Android side](#for-the-android-side). |
 
 ---
 
@@ -300,6 +308,50 @@ Items stay here as the record of why; add new ones at the bottom.*
   `ios | ipad | mac | android | web` and counts anything else as `other`, so until Android sends it
   the Android rides are tallied as `other` rather than counted wrongly. Apple sends `ios`, `ipad` or
   `mac`, resolved once at launch.
+
+- **Send three more headers: `X-Serpentine-Build`, `X-Serpentine-Version`, `X-Serpentine-Install`**
+  (ADR-053, server-side from 2026-12-07; iOS sends them from build 140). Headers again, for the same
+  reason the platform one is a header: the plan cache key hashes the request *body*, and an install
+  id in the body would give every install its own cache entry.
+
+  - **`X-Serpentine-Build` is the monotonic build number** — `git rev-list --count HEAD`, which
+    Android already stamps. It is the *only* thing a version floor compares. Not the marketing
+    version: ADR-052 moved iOS from 0.1.0 to 0.9.0 in a single release, so that string is a label
+    chosen for riders, not an ordering.
+  - **Build numbers are per repository, so each platform gets its own floor.** iOS counts commits in
+    `serpentine`, Android counts commits in `serpentine-android`; iOS 139 and Android 40 are not
+    comparable numbers and the server never compares them. `-min-build-android` is a separate flag
+    from `-min-build-ios`, and both ship at 0, meaning no floor.
+  - **A known platform that sends no build counts as build 0**, which is below any floor at all. So
+    an Android build that sends `X-Serpentine-Platform: android` and omits
+    `X-Serpentine-Build` **will be the first thing cut off the day a floor is raised** — add the
+    header well before that matters, not when it does. (Requests with no platform — the browser test
+    page, `curl` — are never gated.)
+  - **Under the floor is `426 Upgrade Required`**, with a body carrying `error`, `min_build`,
+    `your_build` and `platform`. Decode it as a struct, not a `[String: String]` map: iOS had that
+    bug and would have swallowed the message. Show `error` to the rider. The gate runs *before* the
+    rate limiter, so a 426 does not spend any of the caller's 20/min.
+  - **`X-Serpentine-Version`** is the marketing version, sent only so a blocked rider can be told
+    which version they are on. The server caps it at 32 characters and does nothing else with it.
+  - **`X-Serpentine-Install` is a random v4 UUID made on the device**, first time it is asked for,
+    and kept where uninstalling the app clears it — `UserDefaults` on iOS, so `SharedPreferences` is
+    the obvious Android equivalent. It must **not** be derived from anything: not `ANDROID_ID`, not
+    the advertising id, not the hardware, not an account. An id computed from the device would be an
+    identifier for the person holding it, which is the thing this app does not do. Lower-case, with
+    hyphens; the server validates the 36-character shape and ignores anything malformed.
+
+  Why it exists at all: the app is free and donation-supported (ADR-044), and if the terms ever
+  change, grandfathering early riders is only possible if the id already exists — an install cannot
+  be identified retroactively. The server's only present use is a *second* rate-limit bucket
+  (keyed on a salted hash it forgets at restart) alongside the address one, which still has the last
+  word, because a client-supplied id can be rotated. Nothing counts distinct installs, and nothing
+  may start to: that would be analytics, and there is none. Send it on `/v1/plan` and `/v1/reach`
+  only — not on `/v1/rides`, `/v1/gpx` or `/health`.
+
+  `server/web/privacy.html` gained a plain-language bullet about it, and the Android paragraph in
+  that same file is the one place where the privacy story already differs between clients — read it
+  before writing Play's Data safety answers, because an install id is an "identifier" in both
+  Apple's and Google's taxonomies and has to be declared.
 
 ---
 

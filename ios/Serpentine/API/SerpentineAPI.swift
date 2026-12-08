@@ -49,7 +49,7 @@ struct SerpentineAPI: Sendable {
         var req = URLRequest(url: base.appending(path: "plan"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue(ClientPlatform.name, forHTTPHeaderField: "X-Serpentine-Platform")
+        Self.stamp(&req)
         req.httpBody = try Self.encoder().encode(request)
         let data = try await send(req)
         return try Self.decoder().decode(PlanResult.self, from: data)
@@ -61,7 +61,7 @@ struct SerpentineAPI: Sendable {
         var req = URLRequest(url: base.appending(path: "reach"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue(ClientPlatform.name, forHTTPHeaderField: "X-Serpentine-Platform")
+        Self.stamp(&req)
         req.httpBody = try Self.encoder().encode(request)
         return try Self.decoder().decode(ReachResult.self, from: await send(req))
     }
@@ -103,13 +103,32 @@ struct SerpentineAPI: Sendable {
         return file
     }
 
+    /// Says who is asking (ADR-053): the platform /stats already counts, the build a version
+    /// floor compares against, the marketing version for anything a rider is shown, and this
+    /// install's id, which gives the server a rate-limit bucket that survives a changing address.
+    ///
+    /// Only the two planning calls carry this. The catalogues and the GPX download do not need
+    /// it, and sending an identifier on a request that has no use for it is the habit this app
+    /// exists to avoid.
+    private static func stamp(_ req: inout URLRequest) {
+        req.setValue(ClientPlatform.name, forHTTPHeaderField: "X-Serpentine-Platform")
+        req.setValue(ClientBuild.number, forHTTPHeaderField: "X-Serpentine-Build")
+        req.setValue(ClientBuild.version, forHTTPHeaderField: "X-Serpentine-Version")
+        req.setValue(InstallID.current, forHTTPHeaderField: "X-Serpentine-Install")
+    }
+
+    /// The error shape every endpoint uses. Decoded as a struct rather than `[String: String]`
+    /// so that a body carrying anything else — a 426's build numbers, say — still yields its
+    /// message instead of falling back to "server error 426", which tells a rider nothing.
+    private struct ErrorBody: Decodable { let error: String }
+
     private func send(_ req: URLRequest) async throws -> Data {
         let (data, resp) = try await session.data(for: req)
         guard let http = resp as? HTTPURLResponse else { throw Failure(message: "no response") }
         guard (200..<300).contains(http.statusCode) else {
             // The API answers errors as {"error": "..."}; 422 means "can't route this", not a bug.
-            let body = try? JSONDecoder().decode([String: String].self, from: data)
-            throw Failure(message: body?["error"] ?? "server error \(http.statusCode)")
+            let body = try? JSONDecoder().decode(ErrorBody.self, from: data)
+            throw Failure(message: body?.error ?? "server error \(http.statusCode)")
         }
         return data
     }
