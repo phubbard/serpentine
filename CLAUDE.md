@@ -64,12 +64,33 @@ the reference for competitor and API facts; don't re-research what it already an
   right, all wanting 1.3–2.0×). **Rates deliberately not retuned:** Friday rush hour, **Eco mode**,
   and 5.4 km of I-805 at 18 mph median (congestion we refuse to model) each inflate the ratios and
   one ride can't separate them. Energy measured 65 %→49 % SoC = 1.95 kWh ≈ 46 Wh/km against a
-  modelled 2.81 — conservative, as designed, and **not to be loosened** off one Eco stop-start ride
-  when the 76.6 Wh/km highway figure has never been tested at all. `tools/calibrate_ride.py
-  ride.gpx --mbb X.bin --bms Y.bin --mode eco` reproduces the whole fit; `docs/calibration.md` has
-  the table and what to log next (same loop, Sport, Sunday morning). Note the MBB log is what
-  distinguishes a traffic light from a parked bike — a GPX alone cannot, and six minutes of parking
-  would otherwise have been fitted into the signal rate.
+  modelled 2.81 — conservative *in Eco city traffic*, which the second ride below shows is not the
+  same as conservative. `docs/calibration.md` has the table. Note the MBB log is what distinguishes
+  a traffic light from a parked bike — a GPX alone cannot, and six minutes of parking would
+  otherwise have been fitted into the signal rate.
+- **Second ride 2026-12-12: the energy model is optimistic at speed, and the margin is all that
+  saves it (ADR-014 addendum).** 54.6 km San Diego → Vista, a fast group ride — median 68.8 mph,
+  46 % above 70, peak 85.7, **93 % freeway** — so the first measurement this project has ever had at
+  highway speed. Time: **40.2 min against 39.0 free-flow, +3 %**, where the allowance would have
+  added 83 s and the ride lost 71. Conservative at last, but two errors cancelling: the freeway rows
+  measure *negative* delay (free-flow is 90 % of the posted limit and he sat above it) against
+  1.96 km of arterial at 5.35× the modelled rate. Energy: **SoC 80→40 % = 4.88 kWh over 54.59 km =
+  89.4 Wh/km**, against **4.33 kWh pre-margin (−13 %)** and 4.76 as shipped (−3 %). Landing within
+  3 % is the bad news: it spent the whole of `consumptionMargin`, which exists for headwinds and
+  cold packs, on a modelling error. **The constants aren't the problem, the curve is** — `kwhPerKM`
+  is linear in *posted* speed and flat above 100 km/h, while drag goes as actual speed squared.
+  Taken with 2026-11-06 the error **changes sign with speed** (+31 % high in Eco city, −13 % low at
+  50 mph average), so fitting either ride breaks the other. Nothing retuned; log a solo sustained
+  70–80 mph run with no surface streets next. `tools/calibrate_ride.py ride.gpx --mbb X.bin
+  --bms Y.bin --pack-kwh 12.2` does the whole fit in one command.
+- **The BMS clock is not the GPS clock.** It was **21 minutes behind** on the Vista ride, and nothing
+  in the log says so: the first run aligned the discharge onto the wrong stretch of track and
+  reported a confident 101 Wh/km with the last third of the ride consuming nothing. The tool now
+  *fits* the offset (correlating SoC drop against distance; r = +0.97 at 21 min, below +0.35 outside
+  ±4 min) and warns when r < 0.8. The MBB clock agreed with the GPS to the second, so a skew in one
+  log is no reason to distrust the other. Also: **the MBB does record the ride mode**
+  (`Changing riding mode to 4,  SanD`) — `calibration.md` claimed for five weeks that it was the one
+  field a human had to write down.
 - **Don't enable `turn_costs` hoping for better times.** Verified 2026-11-06: it buys OSM turn
   *restrictions* and a u-turn penalty, nothing else — a GraphHopper maintainer says it "does not
   necessarily produce more realistic travel times". There is no signal-delay model in GraphHopper.

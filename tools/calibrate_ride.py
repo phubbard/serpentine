@@ -113,13 +113,76 @@ def off_intervals(mbb, lo, hi):
     return [(a, b) for a, b in spans if b > lo and a < hi]
 
 
-def soc_series(bms, lo, hi):
+def soc_records(bms):
+    """Every believable SoC sample in the log, as (bms_clock_epoch, percent).
+
+    Offsets 14/16/18 of the 0x4b record are min/max/mean cell millivolts. They are read here only
+    as a sanity gate: the entry scan above is a byte hunt for 0xb2 framing, so it turns up false
+    positives, and a frame claiming 65520 mV per cell is one of them. Filtering on SoC alone lets
+    a bogus but in-range percent through, and a single wrong sample in the middle of a ride is
+    worse than a missing one.
+    """
     out = []
     for ts, typ, pl in zero_entries(bms):
-        if typ == 0x4b and len(pl) > 20 and lo - 600 <= ts <= hi + 600:
-            soc = pl[20]
-            if 0 < soc <= 100:
-                out.append((ts, soc))
+        if typ != 0x4b or len(pl) <= 20:
+            continue
+        cmin, cmax, cavg = struct.unpack_from('<HHH', pl, 14)
+        if not (2500 < cavg < 4300 and 2500 < cmin < 4300 and 2500 < cmax < 4300):
+            continue
+        soc = pl[20]
+        if 0 < soc <= 100:
+            out.append((ts, soc))
+    out.sort()
+    return out
+
+
+def fit_bms_skew(socs, dist_at, t0, t1, limit=5400, step=30):
+    """How far the BMS clock lags the GPS, in seconds, by correlating SoC drop against distance.
+
+    The BMS keeps its own RTC and it does not have to agree with anything. On the 2026-12-12 Vista
+    ride it was 21 minutes behind both the GPS and the MBB, which is enough to slide the ride's
+    discharge onto the wrong stretch of track and silently produce a plausible, wrong Wh/km -- it
+    read 101 against a true 89, with the last third of the ride showing zero consumption. Nothing
+    about that output looks like a clock problem, so this is fitted rather than assumed.
+
+    Returns (skew_seconds, pearson_r). A weak r means do not trust the energy figure at all.
+    """
+    best = (0, -2.0)
+    for skew in range(0, limit + 1, step):
+        pairs = [(t + skew, v) for t, v in socs if t0 - 300 <= t + skew <= t1 + 300]
+        if len(pairs) < 8:
+            continue
+        xs = [dist_at(pairs[i + 1][0]) - dist_at(pairs[i][0]) for i in range(len(pairs) - 1)]
+        ys = [pairs[i][1] - pairs[i + 1][1] for i in range(len(pairs) - 1)]
+        n = len(xs)
+        mx, my = sum(xs) / n, sum(ys) / n
+        sx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+        sy = math.sqrt(sum((y - my) ** 2 for y in ys))
+        if sx == 0 or sy == 0:
+            continue
+        r = sum((xs[i] - mx) * (ys[i] - my) for i in range(n)) / (sx * sy)
+        if r > best[1]:
+            best = (skew, r)
+    return best
+
+
+def ride_mode(mbb, lo, hi):
+    """The riding mode the bike was actually in, from the MBB log.
+
+    calibration.md used to call this the one field that has to be written down by hand. It does
+    not: the MBB logs "Changing riding mode to 4,  SanD" on every change. The mode moves both the
+    time and the energy number at once, so reading it off the log instead of trusting a --mode
+    flag typed from memory is worth the twenty lines.
+    """
+    out = []
+    for ts, typ, pl in zero_entries(mbb):
+        if typ != 0xfd or not (lo - 7200 <= ts <= hi + 600):
+            continue
+        txt = ''.join(chr(b) if 32 <= b < 127 else ' ' for b in pl)
+        i = txt.find('Changing riding mode to ')
+        if i >= 0:
+            m = ' '.join(txt[i + 24:].split())
+            out.append((ts, m.rstrip('. @!#$%^&*()[]{}|\\/<>?~`+=_-')))
     return out
 
 
@@ -130,8 +193,12 @@ def main():
     ap.add_argument('--mbb', help='Zero MBB .bin, to subtract parked time')
     ap.add_argument('--bms', help='Zero BMS .bin, to read the SoC drop')
     ap.add_argument('--gh', default='http://axiom:8989')
-    ap.add_argument('--mode', default='unrecorded',
-                    help='ride mode (eco/sport/...): the log does not record it')
+    ap.add_argument('--mode', default='from the log',
+                    help='ride mode, if there is no MBB log to read it from')
+    ap.add_argument('--pack-kwh', type=float, default=None,
+                    help='nominal pack kWh, to turn the SoC drop into Wh/km (SR/S 2020: 12.2)')
+    ap.add_argument('--bms-skew', type=int, default=None,
+                    help='seconds the BMS clock lags the GPS; omit to fit it from the data')
     a = ap.parse_args()
 
     trk = read_gpx(a.gpx)
@@ -154,6 +221,8 @@ def main():
 
     off = off_intervals(a.mbb, t0, t1) if a.mbb else []
     parked = sum(min(b, t1) - max(aa, t0) for aa, b in off)
+    modes = ride_mode(a.mbb, t0, t1) if a.mbb else []
+
 
     # Nearest matched vertex per track point, constrained non-decreasing so a route that crosses
     # itself cannot jump backwards.
@@ -199,10 +268,19 @@ def main():
             b["ckm"] += km
 
     moved = sum(x[2] for x in iv)
-    print(f"ride      {trk[0][2]:%a %Y-%m-%d %H:%M}Z -> {trk[-1][2]:%H:%M}Z   mode={a.mode}")
+    print(f"ride      {trk[0][2]:%a %Y-%m-%d %H:%M}Z -> {trk[-1][2]:%H:%M}Z"
+          + ("" if modes else f"   mode={a.mode}"))
     print(f"track     {len(trk)} pts, {moved:.2f} km, matched {path['distance']/1000:.2f} km")
-    print(f"parked    {parked/60:.1f} min excluded"
-          + (f" ({len(off)} key-off spans)" if off else " (no MBB log: traffic and parking are mixed)"))
+    if not a.mbb:
+        note = " (no MBB log: traffic and parking are mixed)"
+    elif off:
+        note = f" ({len(off)} key-off spans)"
+    else:
+        note = " (MBB log read: the bike was never keyed off mid-ride)"
+    print(f"parked    {parked/60:.1f} min excluded" + note)
+    for ts, m in modes:
+        when = "before the ride" if ts < t0 else f"{dt.datetime.fromtimestamp(ts, dt.timezone.utc):%H:%M}Z"
+        print(f"mode      {m}   (set {when})")
     print()
     hdr = (f"{'class/density':22s}{'km':>7s}{'ff min':>8s}{'meas min':>9s}{'mph':>6s}"
            f"{'MEAS s/km':>10s}{'model':>7s}{'ratio':>7s}")
@@ -227,16 +305,73 @@ def main():
           f"{(TM-TF)/TK:.0f} s/km on average")
 
     if a.bms:
-        s = soc_series(a.bms, t0, t1)
-        if len(s) >= 2:
-            print(f"\nSoC {s[0][1]}% -> {s[-1][1]}% over "
-                  f"{(s[-1][0]-s[0][0])/60:.0f} min ({s[0][1]-s[-1][1]} points), "
-                  f"sampled every ~{(s[-1][0]-s[0][0])/max(len(s)-1,1):.0f}s")
-            print("  energy: multiply the point drop by the pack's NOMINAL kWh/100 and compare "
-                  "with the plan's energy_kwh.")
-            print("  note: SoC is integer percent, so a short ride is mostly quantisation noise.")
+        # Cumulative track metres against GPS time, so SoC drop can be put over a real distance.
+        tstamp = [p[2].timestamp() for p in trk]
+        cum = [0.0]
+        for i in range(len(trk) - 1):
+            cum.append(cum[-1] + haversine_m(trk[i][0], trk[i][1], trk[i + 1][0], trk[i + 1][1]))
+
+        def dist_at(t):
+            if t <= tstamp[0]:
+                return 0.0
+            if t >= tstamp[-1]:
+                return cum[-1]
+            a_, b_ = 0, len(tstamp) - 1
+            while b_ - a_ > 1:
+                m = (a_ + b_) // 2
+                if tstamp[m] <= t:
+                    a_ = m
+                else:
+                    b_ = m
+            f = (t - tstamp[a_]) / (tstamp[b_] - tstamp[a_])
+            return cum[a_] + f * (cum[b_] - cum[a_])
+
+        socs = soc_records(a.bms)
+        if a.bms_skew is not None:
+            skew, r = a.bms_skew, float('nan')
+            print(f"\nBMS clock  {skew:+d}s, given on the command line")
         else:
-            print("\nno SoC records found in the BMS window")
+            skew, r = fit_bms_skew(socs, dist_at, t0, t1)
+            print(f"\nBMS clock  {skew/60:+.0f} min behind the GPS (r={r:+.3f} between SoC drop "
+                  f"and distance)")
+            if r < 0.8:
+                print("  WEAK FIT -- the SoC drop does not track the distance ridden. Do not use "
+                      "the energy figure below; check the log is from this ride.")
+        s = [(t + skew, v) for t, v in socs if t0 - 200 <= t + skew <= t1 + 200]
+        if len(s) < 2:
+            print("no SoC records line up with this track")
+            return
+        d0, d1 = dist_at(s[0][0]), dist_at(s[-1][0])
+        km = (d1 - d0) / 1000.0
+        drop = s[0][1] - s[-1][1]
+        print(f"SoC        {s[0][1]}% -> {s[-1][1]}% = {drop} points over {km:.2f} km, "
+              f"{len(s)} samples every ~{(s[-1][0]-s[0][0])/max(len(s)-1,1):.0f}s")
+        if a.pack_kwh and km > 0.5:
+            kwh = drop / 100.0 * a.pack_kwh
+            print(f"energy     {kwh:.2f} kWh of a {a.pack_kwh} kWh nominal pack = "
+                  f"{kwh*1000/km:.1f} Wh/km ({kwh*1000/km*1.609344:.0f} Wh/mi)")
+            print(f"           +/-1 SoC point is +/-{a.pack_kwh*10/km:.1f} Wh/km on this distance")
+            # Consumption rises with the square of speed, so one number over a mixed ride hides
+            # the thing the highway figure is actually about.
+            bands, prev = {">=60 mph": [0.0, 0], "20-60 mph": [0.0, 0], "<20 mph": [0.0, 0]}, None
+            for tt, soc in s:
+                d = dist_at(tt)
+                if prev:
+                    dkm, dh = (d - prev[1]) / 1000.0, (tt - prev[0]) / 3600.0
+                    if dkm > 0 and dh > 0:
+                        mph = dkm * 0.621371 / dh
+                        key = ">=60 mph" if mph >= 60 else ("20-60 mph" if mph >= 20 else "<20 mph")
+                        bands[key][0] += dkm
+                        bands[key][1] += prev[2] - soc
+                prev = (tt, d, soc)
+            for key, (bkm, bpts) in bands.items():
+                if bkm < 1.0:
+                    continue
+                bkwh = bpts / 100.0 * a.pack_kwh
+                print(f"  {key:10s}{bkm:7.2f} km{bpts:4d} pts  {bkwh*1000/bkm:6.0f} Wh/km")
+        else:
+            print("  pass --pack-kwh to turn the point drop into Wh/km")
+        print("  note: SoC is integer percent, so a short ride is mostly quantisation noise.")
 
 
 if __name__ == '__main__':

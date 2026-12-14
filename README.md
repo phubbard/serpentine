@@ -31,7 +31,8 @@ Apple Maps handoff; try it at
 - `infra/` — GraphHopper 11, two profiles in one whole-US graph (`motorcycle` for the curvy rides,
   `direct` for "just get me there"; ADR-031), docker-compose, Caddy site block, setup + smoke tests
 - `demo/`, `tools/` — a hardwired demo ride, the script that routes it, `calibrate_ride.py`, which
-  fits the ride-time and energy models against a logged GPX and the bike's own logs,
+  fits the ride-time and energy models against a logged GPX and the bike's own logs (including the
+  BMS clock's offset from the GPS, which is not zero and is not recorded anywhere),
   `errand_ride.py`, which measures how much of a ride's curvy road survives having errands in it, and
   `arch_diagram.py`, which regenerates the architecture diagram in `docs/img/`
   (authored at 1024 px wide, the width WordPress serves; publish the `@2x` file)
@@ -56,7 +57,8 @@ Apple Maps handoff; try it at
   history)
 - `docs/` — roadmap, decisions (ADR-001..053, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
-  estimates of, and what the first logged ride measured them at), `privacy-label.md` (the App
+  estimates of, and what two logged rides measured them at — the second found the energy model's
+  error changes sign with speed), `privacy-label.md` (the App
   Store and Play privacy answers, derived from the code rather than the marketing), and `GTM.md`:
   how this gets from an internal TestFlight build to riders, written the day a Zero dealer asked
   for it

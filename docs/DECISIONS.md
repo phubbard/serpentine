@@ -176,6 +176,47 @@ ports, power, 24 h access and off-route distance, Tesla-only sites lower (adapte
 the bike, which arrives in a few weeks (early-to-mid October 2026) — until then the model stays
 deliberately pessimistic.
 
+### Addendum · 2026-12-13 · the highway figure has now met a ride, and the margin paid for it
+
+A 54.6 km San Diego → Vista run on 2026-12-12 — a fast group ride, median 68.8 mph, 46 % of it above
+70, peak 85.7, 93 % freeway by distance — is the first measurement this model has ever had at
+highway speed. Write-up and the tables in `docs/calibration.md`.
+
+**The physics term is 13 % optimistic.** Measured 4.88 kWh (SoC 80 → 40 on the 12.2 kWh nominal
+pack) against 4.33 kWh pre-margin for the same matched route. As shipped, with
+`consumptionMargin = 1.10`, the model predicts 4.76 kWh and lands within **3 %** of measured — which
+reads like a success and is not one. The margin exists for the unknown; here it was spent covering a
+modelling error, and `docs/calibration.md` has warned since it was written that "a margin that is
+quietly absorbing a modelling error is a margin that is not there when it is needed". On this ride
+there was nothing left on top. A slightly faster group, a headwind, or a cold pack would have put a
+real charge plan short.
+
+**The constants are not the problem; the shape is.** `kwhPerKM` interpolates linearly between city
+and highway consumption **by posted speed**, and flattens at `highwaySpeedKMH = 100` km/h. Two
+consequences met here at once: 41.2 km of this route is posted 104 km/h, so every one of those
+kilometres is costed at the flat highway figure no matter how it is ridden; and drag goes as the
+square of *actual* speed, which on a 65 mph road ridden at a median 68.8 and a p90 of 81.5 is
+(81.5/70)² ≈ 1.36 on the aero term the highway figure is anchored to. The model has no way to
+express "this road is posted 65 and this rider does 80", and above 100 km/h posted it has no room
+left to rise at all.
+
+**Taken with the 2026-11-06 ride, the error changes sign with speed.** That ride measured the
+pre-margin physics **31 % high** in Eco at 23.5 mph average; this one measures it **13 % low** at
+50 mph average. Neither ride is evidence for moving a constant — moving one to fit either would make
+the other worse, which is the signature of a wrong curve rather than a wrong number. What they are
+jointly evidence for is that the city and highway anchors are roughly right and the straight line
+between them, capped at 100 km/h, is not.
+
+**Nothing changed yet**, per the rule this project has kept since ADR-045's addendum: two rides, two
+modes, two speed regimes, and no third point to pin a curve with. The next ride worth logging is a
+sustained 70–80 mph run with no surface-street sections at all, which isolates the aero term from
+everything else. Until then the honest statement is that the shipped model is accurate at highway
+speed *and has no margin left there*, and that is what `docs/calibration.md` now says.
+
+**Elevation behaved.** +422 m climb and −461 m descent over the route came to **+0.31 kWh** net,
+positive despite net descent, because `climbKWhPerM` is four times `descentKWhPerM` (~30 % regen).
+That asymmetry is working as designed and is not implicated in the 13 %.
+
 ## ADR-015 · 2026-09-18 · Out-and-back via a corridor penalty on the return (resolves ADR-005)
 
 ADR-005's plan works: GraphHopper accepts a per-request `areas` MultiPolygon (±300 m rectangles
@@ -1469,6 +1510,28 @@ event — `State change from RUN to STOP`, `Hibernating for 3600 sec`, `Board wa
 Wake Pin` — with the Beeline logging through it on its own battery. Six minutes of parking would
 otherwise have been fitted into the signal-delay rate. **A GPX alone cannot tell a traffic light
 from a coffee stop; the bike can.**
+
+### Addendum · 2026-12-13 · second ride: the allowance is right on a freeway, for a reason
+
+The 2026-12-12 San Diego → Vista ride (54.6 km, 93 % freeway, median 68.8 mph) measured **40.2 min
+against 39.0 min free-flow, +3 %**. This allowance would have added 83 s; the ride actually lost
+71 s. Within noise, and on the conservative side of it — the first time that has been true.
+
+That is a weaker result than it looks, because it is two large errors cancelling. The freeway rows
+measured **negative** delay — −1.2 s/km rural, −6.4 s/km residential — which is not a defect: the
+free-flow baseline is 90 % of the posted limit and this rider sat at or above the limit, so the
+engine's own number was already slightly pessimistic. Against that, 1.96 km of `arterial/residential`
+ridden at 11.2 mph measured 128.5 s/km against a modelled 24.0, a ratio of **5.35**. The two happen
+to net out over 40 minutes.
+
+So what this ride confirms is the part that was already confirmed — **nothing on grade-separated
+road** — now on 51 km of it rather than 1.7, and at speed. It says almost nothing new about the
+arterial rates, because it contains two kilometres of arterial. One caveat is new and belongs to
+group riding specifically: **the MBB cannot tell a regroup from a traffic light.** The bike stays
+keyed on while a group waits at an on-ramp, so `off_intervals` sees nothing and that time lands in
+the signal-delay rate exactly as parking would have before the MBB log was used at all. The 5.35
+above may be entirely genuine signal delay, or may be four bikes waiting for a fifth. Log solo rides
+when the intent is to fit arterial rates.
 
 ## ADR-046 · 2026-11-16 · The test page's map comes from our own tile server, through this host
 

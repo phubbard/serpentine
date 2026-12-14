@@ -3,11 +3,15 @@
 Three numbers in this project started as honest guesses that had never met a real ride. They are all
 written to err in the safe direction, which is not the same as being right.
 
-**Status: one ride logged (2026-11-06), none of the three constants changed yet.** That ride is
-written up below. It confirmed the *structure* of the time allowance and showed the remaining error
-runs optimistic; it could not pin the rates, because a single Friday-afternoon Eco-mode ride
-confounds time of day, ride mode and congestion in one number. The method, though, now works
-end to end and is a single command — which is the thing that was actually missing.
+**Status: two rides logged (2026-11-06, 2026-12-12), none of the three constants changed yet.**
+Both are written up below. The first confirmed the *structure* of the time allowance and showed the
+remaining error runs optimistic; the second, a fast freeway run, found the allowance very nearly
+right and the **energy** model 13 % optimistic before its safety margin — the first measurement it
+has ever had at highway speed, and the margin covered the whole of it.
+
+The two rides together say something neither says alone: **the energy model's error changes sign
+with speed**, 31 % high in Eco city traffic and 13 % low at 50 mph average. That is the signature of
+a wrong curve, not a wrong constant, which is why nothing has moved yet.
 
 ## What to record
 
@@ -20,14 +24,18 @@ Ride any loop the app plans, with the plan saved so the predicted figures surviv
 | Indicated SoC at start and finish, to the percent | The energy model's only real check. |
 | Charge stops: arrival SoC, departure SoC, minutes on the plug, and the station's rated kW | Separates a wrong consumption figure from a wrong charge-rate assumption. |
 | Weather, roughly: temperature, wind, wet or dry | A cold headwind will not be in the model and should not be fitted into it. |
-| **Ride mode** (Eco / Sport / Rain / Custom) | Eco caps acceleration and raises regen, so it moves *both* numbers at once: the same roads come out slower *and* cheaper than in Sport. The exported MBB log does not name the mode anywhere — this is the one field that has to be written down by hand. |
+| **Ride mode** (Eco / Sport / Rain / Custom) | Eco caps acceleration and raises regen, so it moves *both* numbers at once: the same roads come out slower *and* cheaper than in Sport. **The MBB log does name it** — `Changing riding mode to 4,  SanD` — and `calibrate_ride.py` reads it, so `--mode` is now only for a ride with no MBB log. (This row used to say the mode had to be written down by hand. It was wrong; the line was there all along.) |
 
 A GPX track log at 1 Hz with `<time>` on every point is worth more than everything above put
 together, and `tools/calibrate_ride.py` turns one into the whole fit:
 
 ```
-tools/calibrate_ride.py ride.gpx --mbb <MBB>.bin --bms <BMS>.bin --mode eco
+tools/calibrate_ride.py ride.gpx --mbb <MBB>.bin --bms <BMS>.bin --pack-kwh 12.2
 ```
+
+`--pack-kwh` is what turns an SoC drop into Wh/km; without it the tool prints the point drop and
+stops. The MBB export is the `_6.bin` of a Zero log pull and the BMS is the `_10.bin` — read the
+ASCII at offset 0x0d of each rather than trusting the numbers, which are slot indices.
 
 It map-matches the track onto the production graph (`/match` on axiom:8989), so `road_class` and
 `urban_density` come from the same source the planner uses, and prints measured delay per class
@@ -92,6 +100,106 @@ error that remains is in the optimistic direction, which is the wrong direction 
 
 **Next:** the same loop in Sport on a Sunday morning, which separates causes 1 and 2 at a stroke,
 and one rural-twisty ride, where `arterial/rural` carries the kilometres instead of 8.9 of them.
+
+## Second measured ride — 2026-12-12, San Diego → Vista, 54.6 km
+
+A fast group ride, and the first thing this project has ever logged at highway speed. Beeline GPX at
+1 Hz (2216 points), both bike logs, Saturday 10:25–11:06 local. **Mode 4 "SanD"** — a custom mode,
+read off the MBB, not Eco.
+
+| | |
+|---|---|
+| distance | 54.59 km / 33.9 mi, 41.2 min |
+| speed | median 68.8 mph (5 s smoothed), p90 81.5, max 85.7; **46 % of the ride above 70 mph** |
+| road mix | 51.4 km freeway, 2.0 km arterial/residential, 1.0 km arterial/city — **93 % grade-separated** |
+| elevation | 113 m → 74 m, +422 m climb / −461 m descent |
+
+### Ride time: +3 %, and two errors cancelling
+
+**40.2 min measured against 39.0 min free-flow.** The allowance would have added 83 s; the ride lost
+71 s. That is the first time it has come out on the conservative side, and the reason is that almost
+all of this ride is road the allowance correctly charges nothing for.
+
+| class/density | km | measured s/km | model s/km | ratio |
+|---|---|---|---|---|
+| freeway/rural | 26.01 | −1.2 | 0 | — |
+| freeway/residential | 24.70 | −6.4 | 0 | — |
+| arterial/residential | 1.96 | 128.5 | 24.0 | **5.35** |
+| arterial/city | 1.00 | 31.8 | 36.0 | 0.88 |
+| freeway/city | 0.66 | −33.8 | 0 | — |
+
+The negative freeway rows are not a defect. Free-flow is 90 % of the posted limit, and this rider
+sat at or above the limit, so the engine's own estimate was already a little pessimistic — which is
+the grade-separated rule confirmed again, now on 51 km instead of 1.7.
+
+The `arterial/residential` row is 1.96 km ridden at 11.2 mph and should not be fitted to. **On a
+group ride the MBB cannot tell a regroup from a traffic light**: the bike stays keyed on while a
+group waits at an on-ramp, so `off_intervals` sees nothing and the wait lands in the signal-delay
+rate — the same failure the MBB log was introduced to prevent for parking. Fit arterial rates from
+solo rides.
+
+### Energy: the first highway measurement, and the margin paid for it
+
+**SoC 80 % → 40 % = 4.88 kWh** of the 12.2 kWh nominal pack over 54.59 km: **89.4 Wh/km**
+(144 Wh/mi). Integer SoC is ±2.2 Wh/km over this distance, so the number is real.
+
+Against the model, for the route actually ridden rather than against a catalogue figure:
+
+| | kWh | Wh/km | vs measured |
+|---|---|---|---|
+| model, physics only | 4.33 | 79.2 | **−13 %** |
+| model as shipped (×1.10 margin) | 4.76 | 87.2 | −3 % |
+| **measured** | **4.88** | **89.4** | — |
+
+The shipped model is within 3 %, and that is the bad news rather than the good news: it got there by
+spending the whole of `consumptionMargin`. The margin is for the unknown — a headwind, a cold pack,
+a pillion — and on this ride there was none of it left. A slightly faster group strands somebody.
+
+**Why, structurally.** `kwhPerKM` interpolates linearly between city and highway consumption by
+**posted** speed and flattens at `highwaySpeedKMH = 100` km/h. 41.2 km of this route is posted
+104 km/h, so every one of those kilometres is priced at the flat highway figure however it is
+ridden; and drag goes as the square of *actual* speed, which at a p90 of 81.5 mph on a 65 mph road
+is (81.5/70)² ≈ 1.36 on the aero term that figure is anchored to. Above 100 km/h posted the curve
+has nowhere left to go.
+
+By speed band, which is the same point measured rather than argued:
+
+| band | km | Wh/km |
+|---|---|---|
+| ≥ 60 mph | 39.9 | **98** |
+| 20–60 mph | 11.7 | 84 |
+| < 20 mph | 3.1 | — (under one SoC point) |
+
+**The capacity question does not rescue it.** If SoC is a percentage of the 14.4 kWh maximum rather
+than the 12.2 nominal, measured becomes 5.76 kWh and the model looks *worse*, not better. That
+unresolved question moved the November result toward agreement and moves this one away; the
+conclusion here is robust to it either way.
+
+**Elevation behaved.** +422 m / −461 m netted **+0.31 kWh** — positive despite net descent, because
+climb costs four times what descent returns. Working as designed, and not implicated in the 13 %.
+
+### The gotcha that nearly ruined this: the BMS clock
+
+**The BMS RTC was 21 minutes behind the GPS and the MBB.** Nothing in the log says so. The first run
+of `calibrate_ride.py` silently aligned the ride's discharge onto the wrong stretch of track and
+reported **101 Wh/km with the last third of the ride consuming nothing at all** — a plausible-looking
+number with an obvious tell that is only obvious once you are looking for it.
+
+The tool now fits the offset instead of assuming it, by correlating SoC drop against distance
+covered: on this ride r = +0.97 at 21 min and below +0.35 everywhere outside ±4 min, so it is not a
+delicate fit. It prints the offset and warns loudly if r < 0.8. The MBB clock, for what it is worth,
+agreed with the GPS to the second — so a skew in one log is no reason to distrust the other.
+
+`soc_records` also now gates on the min/max/mean cell millivolts at payload offsets 14/16/18 being
+sane. The entry scan is a byte hunt for `0xb2` framing and turns up false positives; one of them
+claimed 65520 mV per cell and an in-range SoC, which the old percent-only filter let straight
+through.
+
+### What to log next
+
+A sustained 70–80 mph run with **no** surface-street sections, solo. That isolates the aero term
+from everything else and gives the third point a curve needs. Two rides at two speeds in two modes
+cannot pin a curve, and fitting a constant to either one would make the other worse.
 
 ## 1. The ride-time allowance (ADR-045)
 
@@ -186,7 +294,13 @@ the same way:
 
 The asymmetry matters: an over-cautious energy model costs somebody a charge stop they didn't need,
 and an optimistic one leaves them on the hard shoulder. **Loosening it needs several rides including
-Sport and sustained highway** — the 76.6 Wh/km highway figure has still never met a real ride at all.
+Sport and sustained highway.**
+
+**Retired by the 2026-12-12 ride:** this section used to end "the 76.6 Wh/km highway figure has still
+never met a real ride at all". It has now, and it came out **optimistic** — the physics term 13 %
+under measured, with the safety margin absorbing all of it. Read the paragraphs above with that in
+mind: everything they say about the model being too cautious is about Eco-mode city riding, and the
+sign reverses at speed.
 
 **One tooling gap:** `/match` returned 2D coordinates, so the climb and descent terms could not be
 checked here. Request elevation from the match endpoint before fitting those.
