@@ -80,9 +80,25 @@ the reference for competitor and API facts; don't re-research what it already an
   cold packs, on a modelling error. **The constants aren't the problem, the curve is** — `kwhPerKM`
   is linear in *posted* speed and flat above 100 km/h, while drag goes as actual speed squared.
   Taken with 2026-11-06 the error **changes sign with speed** (+31 % high in Eco city, −13 % low at
-  50 mph average), so fitting either ride breaks the other. Nothing retuned; log a solo sustained
-  70–80 mph run with no surface streets next. `tools/calibrate_ride.py ride.gpx --mbb X.bin
+  50 mph average), so fitting either ride breaks the other. `tools/calibrate_ride.py ride.gpx --mbb X.bin
   --bms Y.bin --pack-kwh 12.2` does the whole fit in one command.
+- **The curve was replaced, not retuned (ADR-054, 2026-12-13).** Consumption is now
+  `rolling + ½ρ·CdA·v²/η + P_aux/v` plus a stop-start term. **The catalogue and the garage are
+  untouched**: `CdA` is *solved* so the curve still passes through the bike's `HighwayWhPerKM` at
+  70 mph, and the stop-start term so it still passes through `CityWhPerKM` — both models honour the
+  same two anchors and differ only between and beyond them. Solving CdA is also what makes it safe:
+  sweeping Crr, mass, aux draw and drivetrain efficiency across plausible ranges moves the 80 mph
+  prediction **under 2 %**, where a guessed CdA would have put that whole spread into every plan. The
+  stop-start term is scaled by ADR-045's own signals-per-km table, so the time and energy models
+  cannot disagree about how often a road stops you. **The near-miss worth knowing:** a drag curve fed
+  plain posted speed predicts −22 % on the Vista ride, *worse* than the straight line's −11 %, because
+  the old model's freeway conservatism was coming entirely from its 100 km/h clamp. Hence
+  `aeroSpeedFactor = 1.15` on grade-separated road — not a speeding allowance but Jensen's
+  inequality: that ride's freeway km averaged **0.99× posted with an RMS of 1.17×**, and drag needs
+  the mean *square*. Vista is now −7 % pre-margin, **+3 %** with it. **The uncomfortable part, stated
+  not buried:** a rural twisty loop (Palomar) comes out **11 % lower** than before — the straight
+  line's over-prediction between the anchors coming off — and rural twisty is the app's core case and
+  has still never been measured. Hedge with `consumptionMargin`, never by bending the curve.
 - **The BMS clock is not the GPS clock.** It was **21 minutes behind** on the Vista ride, and nothing
   in the log says so: the first run aligned the discharge onto the wrong stretch of track and
   reported a confident 101 Wh/km with the last third of the ride consuming nothing. The tool now

@@ -13,21 +13,52 @@ import (
 // 2026-09-18; nrel_palomar.json is NREL nearby-route (2 mi, L2 J1772/Tesla) for that polyline.
 
 func TestEnergyMatchesSRSSpec(t *testing.T) {
-	// Flat highway at 113 km/h for 116 mi, and flat city at 40 km/h for 171 mi, should each use
-	// the whole 15.1 kWh nominal pack, plus the safety margin.
-	hwy := bike.segmentKWh(116*1.609344, 113, 0)
-	city := bike.segmentKWh(171*1.609344, 40, 0)
-	want := bike.UsableKWh * consumptionMargin
-	for name, got := range map[string]float64{"highway": hwy, "city": city} {
-		if math.Abs(got-want) > 0.01 {
-			t.Errorf("%s: %.2f kWh, want %.2f", name, got, want)
-		}
+	// The drag model (ADR-054) is solved so that it still passes through both catalogue numbers at
+	// the conditions those numbers describe: a steady 70 mph for the highway range, and the city
+	// drive cycle's average speed on a fully signalised arterial for the city range. Everything
+	// else the model says is an extrapolation from these two anchors, so if they drift the whole
+	// curve is wrong.
+	if got := bike.cruiseWhPerKM(anchorHighwayKMH); math.Abs(got-bike.HighwayWhPerKM) > 0.01 {
+		t.Errorf("highway anchor: %.2f Wh/km, want the catalogue's %.2f", got, bike.HighwayWhPerKM)
 	}
+	city := bike.cruiseWhPerKM(anchorCityKMH) + bike.stopStartWhPerKM()
+	if math.Abs(city-bike.CityWhPerKM) > 0.01 {
+		t.Errorf("city anchor: %.2f Wh/km, want the catalogue's %.2f", city, bike.CityWhPerKM)
+	}
+
+	// Drag goes as the square of speed, so consumption must rise faster than linearly — the defect
+	// in the model this replaced was a straight line that then went flat above 100 km/h, leaving it
+	// nothing to say about exactly the speeds that cost the most (measured 13 % low, 2026-12-12).
+	at := func(kmh float64) float64 { return bike.cruiseWhPerKM(kmh) }
+	if !(at(140) > at(120) && at(120) > at(100)) {
+		t.Errorf("consumption must keep rising with speed: %.1f %.1f %.1f", at(100), at(120), at(140))
+	}
+	if d1, d2 := at(120)-at(100), at(140)-at(120); d2 <= d1 {
+		t.Errorf("each 20 km/h must cost more than the last: +%.1f then +%.1f", d1, d2)
+	}
+
+	// A planned freeway kilometre is dearer than the catalogue's steady-state claim, because drag
+	// needs the mean *square* speed and a real freeway's is 1.17x its posted limit (ADR-054).
+	planned := bike.consumptionWhPerKM(anchorHighwayKMH, "motorway", "rural")
+	if planned <= bike.HighwayWhPerKM {
+		t.Errorf("planned freeway %.1f should exceed the catalogue's %.1f", planned, bike.HighwayWhPerKM)
+	}
+	// ...but a grade-separated road is never charged for signals, however built-up it is.
+	if a, b := bike.consumptionWhPerKM(100, "motorway", "city"),
+		bike.consumptionWhPerKM(100, "motorway", "rural"); a != b {
+		t.Errorf("a freeway has no signals: city %.1f, rural %.1f", a, b)
+	}
+	// A city arterial is charged for all of them, a rural one for almost none.
+	if a, r := bike.consumptionWhPerKM(60, "primary", "city"),
+		bike.consumptionWhPerKM(60, "primary", "rural"); a <= r {
+		t.Errorf("city arterial %.1f should cost more than rural %.1f at the same speed", a, r)
+	}
+
 	// 1000 m of climbing costs about a kWh; the same descent returns about a quarter of it.
-	if c := bike.segmentKWh(0, 60, 1000) / consumptionMargin; c < 0.9 || c > 1.2 {
+	if c := bike.segmentKWh(0, 60, 1000, "", "") / consumptionMargin; c < 0.9 || c > 1.2 {
 		t.Errorf("1000 m climb = %.2f kWh", c)
 	}
-	if up, down := bike.segmentKWh(0, 60, 1000), bike.segmentKWh(0, 60, -1000); -down > up/2 {
+	if up, down := bike.segmentKWh(0, 60, 1000, "", ""), bike.segmentKWh(0, 60, -1000, "", ""); -down > up/2 {
 		t.Errorf("regen %.2f should be well under climb %.2f", -down, up)
 	}
 	if bike.chargeMinutes(0.2, 0.9, 19.2) != bike.chargeMinutes(0.2, 0.9, 0) {

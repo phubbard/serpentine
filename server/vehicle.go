@@ -125,22 +125,93 @@ func (v *vehicle) searchConnectors() string {
 	return strings.Join(out, ",")
 }
 
-// kwhPerKM interpolates between the bike's city and highway consumption by posted speed.
-func (v *vehicle) kwhPerKM(speedKMH float64) float64 {
-	city, hwy := v.CityWhPerKM/1000, v.HighwayWhPerKM/1000
-	switch {
-	case speedKMH <= citySpeedKMH:
-		return city
-	case speedKMH >= highwaySpeedKMH:
-		return hwy
-	default:
-		f := (speedKMH - citySpeedKMH) / (highwaySpeedKMH - citySpeedKMH)
-		return city + f*(hwy-city)
-	}
+// --- consumption (ADR-054) -----------------------------------------------------------------
+//
+// Consumption is drag plus rolling plus a per-hour auxiliary draw, not a straight line between the
+// bike's two catalogue numbers. The straight line was measured wrong in both directions on the same
+// bike: 31 % high in Eco city traffic (2026-11-06) and 13 % low on a 93 %-freeway run at a median
+// 68.8 mph (2026-12-12), which is a wrong curve rather than a wrong constant. It also flattened
+// above 100 km/h posted, so it had nothing left to say about the speeds that cost the most.
+//
+// The catalogue still drives everything. Nothing new is asked of a rider or of vehicles.json:
+// CdA is *solved* so the curve passes through HighwayWhPerKM at the speed that figure is quoted
+// at, and the stop-start term is solved so it passes through CityWhPerKM. Both the old model and
+// this one honour the same two anchors; they differ between them, and decisively above them.
+//
+// Solving CdA rather than guessing it is what makes this robust. Whatever is wrong in the rolling
+// and auxiliary priors is absorbed into CdA so that the anchor still holds, and the extrapolation
+// barely moves: sweeping Crr 0.014-0.020, mass 290-350 kg, aux 120-300 W and efficiency 0.85-0.90
+// moves the predicted 80 mph consumption by under 2 % (docs/calibration.md).
+
+// aeroSpeedFactor is applied on grade-separated road, and it is not a speeding allowance.
+//
+// Drag needs the *mean square* speed; a route only knows one representative speed per segment. On
+// the 2026-12-12 ride the freeway kilometres averaged 0.99x the posted limit and had an RMS of
+// 1.17x it — the slow patches at ramps and in traffic pull the mean down to the sign while the
+// cruising stretches keep dominating v². Feeding a mean into a square therefore under-charges every
+// freeway, by about a third of the aero term. 1.15 is that gap, rounded down, from one ride.
+//
+// Deliberately not applied at grade: there the gap between posted and ridden runs the other way
+// (0.40x posted measured on the same ride's arterials) and stopStartWhPerKM already carries the
+// cost of the interruptions that cause it.
+const aeroSpeedFactor = 1.15
+
+// rollingWhPerKM is rolling resistance and drivetrain loss: constant with speed.
+func rollingWhPerKM() float64 {
+	return rollingCrr * riderMassKG * gravity * 1000 / joulesPerWh / driveEfficiency
 }
 
-func (v *vehicle) segmentKWh(km, speedKMH, dEleM float64) float64 {
-	e := km * v.kwhPerKM(speedKMH)
+// auxWhPerKM is the hotel load — DC-DC, lights, controller — spread over the distance it is
+// covering. It is per *hour*, so it matters in town and vanishes on a motorway.
+func auxWhPerKM(speedKMH float64) float64 {
+	return auxiliaryW / (math.Max(speedKMH, minModelKMH) / 3.6) * 1000 / joulesPerWh
+}
+
+// dragArea is CdA in m², solved from the bike's own highway figure. Clamped: a rider may type a
+// highway consumption so low that the physics has no room for any frontal area at all, and a
+// negative CdA would make consumption *fall* with speed.
+func (v *vehicle) dragArea() float64 {
+	vh := anchorHighwayKMH / 3.6
+	budget := v.HighwayWhPerKM - rollingWhPerKM() - auxWhPerKM(anchorHighwayKMH)
+	cda := budget / (0.5 * airDensityKGM3 * vh * vh * 1000 / joulesPerWh / driveEfficiency)
+	return math.Max(cda, minDragArea)
+}
+
+// cruiseWhPerKM is what steady riding at this speed costs, with no interruptions.
+func (v *vehicle) cruiseWhPerKM(speedKMH float64) float64 {
+	s := math.Max(speedKMH, minModelKMH)
+	vms := s / 3.6
+	aero := 0.5 * airDensityKGM3 * v.dragArea() * vms * vms * 1000 / joulesPerWh / driveEfficiency
+	return rollingWhPerKM() + aero + auxWhPerKM(s)
+}
+
+// stopStartWhPerKM is the energy a full city arterial's interruptions cost, per kilometre: the
+// kinetic energy thrown away slowing for a signal and not recovered by regen, plus the cost of
+// getting back up to speed. Solved from the bike's city figure, so a rider's own number sets it.
+//
+// anchorCityKMH is the average speed of a city drive cycle *including* its stops, which is lower
+// than the speed the bike actually cruises at between them. That makes this term absorb a little
+// of the aero it should have charged separately — it errs high, which is the safe direction here,
+// and the 2026-11-06 ride implied ~17.6 Wh/km against the 19.7 this derives for the SR/S.
+func (v *vehicle) stopStartWhPerKM() float64 {
+	return math.Max(0, v.CityWhPerKM-v.cruiseWhPerKM(anchorCityKMH))
+}
+
+// consumptionWhPerKM is the whole curve for one segment: cruise at the segment's speed, plus the
+// interruption cost scaled by the SAME signals-per-kilometre claim that drives the ADR-045 time
+// allowance. Sharing that table is the point — the two models can never disagree about how often
+// a road makes you stop, and one logged ride recalibrates both.
+func (v *vehicle) consumptionWhPerKM(speedKMH float64, roadClass, density string) float64 {
+	speed := speedKMH
+	if delayGroup(roadClass) == "" {
+		speed *= aeroSpeedFactor
+	}
+	stops := interruptionSPerKM(roadClass, density) / delaySPerKM["arterial"]["city"]
+	return v.cruiseWhPerKM(speed) + v.stopStartWhPerKM()*stops
+}
+
+func (v *vehicle) segmentKWh(km, speedKMH, dEleM float64, roadClass, density string) float64 {
+	e := km * v.consumptionWhPerKM(speedKMH, roadClass, density) / 1000
 	if dEleM > 0 {
 		e += dEleM * climbKWhPerM
 	} else {

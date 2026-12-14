@@ -197,9 +197,20 @@ through.
 
 ### What to log next
 
-A sustained 70–80 mph run with **no** surface-street sections, solo. That isolates the aero term
-from everything else and gives the third point a curve needs. Two rides at two speeds in two modes
-cannot pin a curve, and fitting a constant to either one would make the other worse.
+**The curve was replaced on 2026-12-13 rather than retuned — see ADR-054 and §3 below.** Two rides
+measuring the same model wrong in opposite directions was enough to condemn the *shape*, which is a
+different question from what any constant should be, and fixing a shape needs geometry rather than
+a third data point. Nothing was fitted to either ride; both are now validation.
+
+What is still worth logging, in priority order:
+
+1. **A rural twisty ride** — Palomar, Mesa Grande, 79. This is the app's core case, it has never been
+   measured, and ADR-054 made it **11 % more optimistic** as a side-effect of removing the straight
+   line's over-prediction between the anchors. That is the one number in the change that is not
+   backed by a measurement.
+2. **A second sustained 70–80 mph run, solo, no surface streets.** `aeroSpeedFactor = 1.15` rests
+   entirely on one ride's RMS-to-posted ratio and is the model's largest remaining assumption.
+3. **A Sport-mode ride on the 2026-11-06 roads**, to separate Eco from the city rates.
 
 ## 1. The ride-time allowance (ADR-045)
 
@@ -251,16 +262,32 @@ minutes, can be unsatisfiable. The plan reports this in `budget.note` rather tha
 silently or routing below the documented minimum. If it turns out to annoy anyone, the fix is to
 lower `minLoopM`, which is a loop-quality question, not a timing one.
 
-## 3. The energy model (ADR-008, ADR-014)
+## 3. The energy model (ADR-008, ADR-014, ADR-054)
+
+**Replaced 2026-12-13 (ADR-054).** Consumption is no longer a straight line between the catalogue's
+two numbers; it is `rolling + ½ρ·CdA·v²/η + P_aux/v` plus a stop-start term, with `CdA` *solved* so
+the curve still passes through `HighwayWhPerKM` at 70 mph and the stop-start term solved so it still
+passes through `CityWhPerKM`. The catalogue and the garage are unchanged — both models honour the
+same two anchors, so what follows about fitting them still applies.
 
 **Current values**, in `server/energy.go` and the catalogue entry `zero-srs-2020`:
 
 - `climbKWhPerM = 0.00103`, `descentKWhPerM = 0.00026` (~30 % regen)
 - `consumptionMargin = 1.10`, `chargeEfficiency = 0.90`
+- priors, all absorbed into the solved `CdA`: 320 kg, Crr 0.017, ρ 1.20, η 0.90, 200 W auxiliary
+- `aeroSpeedFactor = 1.15` on grade-separated road — the RMS-to-mean gap, not a speeding allowance
 - the 2020 SR/S at 14.4 kWh max / 12.2 nominal, 6.0 kW AC, J1772 only
 
-The desk estimate for the 2020 bike is roughly 47 / 77 Wh/km city / highway, and the catalogue note
-already suspects it of being about 5 % optimistic.
+For that bike the two catalogue numbers (47.1 / 76.6 Wh/km) imply **CdA 0.322 m²**, 16.5 Wh/km of
+rolling resistance and **19.7 Wh/km** of stop-start on a fully signalised arterial — against the
+~17.6 Wh/km the 2026-11-06 ride independently implied, which is the closest thing to a free check
+this model has.
+
+**Why solving CdA matters when fitting.** The priors above are desk estimates, but they are not
+free parameters in the usual sense: any error in them is absorbed into CdA so the highway anchor
+still holds. Sweeping Crr 0.014–0.020, mass 290–350 kg, auxiliary 120–300 W and η 0.85–0.90 moves
+the predicted 80 mph consumption by **under 2 %**. Do not "improve" a prior and expect the curve to
+move; fit the anchors, or fit `aeroSpeedFactor`.
 
 **How to fit it.** `SoC_start − SoC_finish` times usable kWh is the measured consumption. Compare it
 with the plan's `energy` figure *before* `consumptionMargin` is applied, so the physics and the
@@ -301,6 +328,13 @@ never met a real ride at all". It has now, and it came out **optimistic** — th
 under measured, with the safety margin absorbing all of it. Read the paragraphs above with that in
 mind: everything they say about the model being too cautious is about Eco-mode city riding, and the
 sign reverses at speed.
+
+**Both of those errors were the straight line, and ADR-054 removed it.** A chord drawn between two
+points on a convex curve lies above it between them and below it beyond them, which is the measured
+pattern exactly — no coincidence and no third ride required. Against the new model the Vista ride is
+**4.56 kWh pre-margin against 4.88 measured (−7 %)** and 5.02 with the margin (**+3 %**): the first
+time the model has been on the safe side at highway speed, and the margin is doing its own job again
+rather than paying for a modelling error.
 
 **One tooling gap:** `/match` returned 2D coordinates, so the climb and descent terms could not be
 checked here. Request elevation from the match endpoint before fitting those.

@@ -460,6 +460,13 @@ Consumption is **Wh/km, not a range claim**: manufacturers quote ranges against 
 longer publish, and Wh/km is what the model consumes. To convert a published range: `usable_kWh /
 (miles × 1.609) × 1000`.
 
+The two figures are **anchors on a drag curve**, not the ends of a straight line (ADR-054). The server
+solves CdA so that `highway_wh_per_km` is reproduced at 70 mph, and a stop-start term so that
+`city_wh_per_km` is reproduced on a signalised arterial; between and beyond them consumption follows
+`rolling + ½ρ·CdA·v²/η + P_aux/v`. Two logged rides measured the old straight line 31 % high in city
+traffic and 13 % low at highway speed. **Nothing in the request changed** — the same two numbers drive
+it, so a garage built against an earlier build keeps working and means the same thing.
+
 `connectors` uses NREL's vocabulary — `J1772`, `J1772COMBO` (CCS1), `CHADEMO`, `TESLA`. There is no
 NACS value; Tesla hardware is `TESLA`, separated by charging level. Adapters belong to the rider, not
 the bike, so the app sends the union of what the bike takes and what its owner carries.

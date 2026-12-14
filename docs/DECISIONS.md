@@ -2033,3 +2033,81 @@ The app shows the server's 426 message like any other error rather than a dedica
 And `/stats` gained no new counter: a blocked client is counted as a bad request, because a counter
 of its own means a column, a migration and a dashboard change, which is worth doing the day a floor
 is actually set and someone wants to watch it fall.
+
+## ADR-054 · 2026-12-13 · Consumption is drag, not a straight line between two catalogue numbers
+
+`kwhPerKM` interpolated linearly between the bike's city and highway consumption by posted speed,
+and flattened above `highwaySpeedKMH = 100`. Two logged rides on the same bike measured it wrong in
+both directions: **31 % high** in Eco city traffic (2026-11-06) and **13 % low** on a 93 %-freeway
+run at a median 68.8 mph (2026-12-12). An error that changes sign is a wrong curve, not a wrong
+constant — fitting either ride would have broken the other.
+
+The geometry says why, and says it without any measurement at all. Real consumption is dominated by
+drag, which goes as the square of speed. A straight line drawn between two points on a convex curve
+lies **above** it between them and **below** it beyond them. That is exactly the pattern measured:
+over-prediction in town, under-prediction at speed. Above 100 km/h the line was also clamped flat,
+so the model had nothing to say about the speeds that cost the most.
+
+**Consumption is now physics:**
+
+```
+Wh/km = rolling + ½·ρ·CdA·v²/η + P_aux/v  +  stop-start(road class × urban density)
+```
+
+**The catalogue still drives all of it, and nothing new is asked of a rider.** `CdA` is *solved* so
+the curve passes through `HighwayWhPerKM` at 70 mph, the speed that figure is quoted at;
+`stopStartWhPerKM` is solved so it passes through `CityWhPerKM` at a city cycle's average speed.
+Both the old model and this one honour the same two anchors — they differ between them, and
+decisively beyond them. The garage, `vehicles.json` and the API are untouched.
+
+**Solving CdA rather than guessing it is what makes this safe.** The rolling, auxiliary and
+efficiency priors are desk estimates like everything else here, but any error in them is absorbed
+into CdA so that the anchor still holds, and the extrapolation barely moves: sweeping Crr
+0.014–0.020, mass 290–350 kg, auxiliary 120–300 W and drivetrain efficiency 0.85–0.90 moves the
+predicted 80 mph consumption by **under 2 %**. A guessed CdA would have put that whole spread
+straight into every plan.
+
+**The stop-start term shares ADR-045's table.** The energy cost of interruptions is scaled by
+`interruptionSPerKM`, the same signals-per-kilometre claim that drives the ride-time allowance,
+normalised to the city-arterial row the catalogue's city figure describes. The two models therefore
+cannot disagree about how often a road makes you stop, and one logged ride recalibrates both. The
+derived figure is an independent check on itself: 19.7 Wh/km for the 2020 SR/S against the
+~17.6 Wh/km the 2026-11-06 ride implied.
+
+**`aeroSpeedFactor = 1.15` on grade-separated road, and it is not a speeding allowance.** This is
+the one place the change could have been a regression, and nearly was: a drag curve fed plain posted
+speed predicts **−22 %** on the Vista ride, *worse* than the straight line's −11 %, because the old
+model's accidental conservatism at 104 km/h came entirely from its clamp. The cause is Jensen's
+inequality. Drag needs the mean *square* speed; a route knows one representative speed per segment.
+Measured on that ride, the freeway kilometres averaged **0.99× the posted limit and had an RMS of
+1.17×** it — ramps and traffic pull the mean down to the sign while the cruising stretches keep
+dominating v². Feeding a mean into a square under-charges every freeway by about a third of its aero
+term. 1.15 is that gap, rounded down. It is deliberately **not** applied at grade, where the gap runs
+the other way (0.40× posted measured on the same ride's arterials) and the stop-start term already
+carries the cost of the interruptions causing it.
+
+**What it does to real plans.** On the Vista ride: 4.56 kWh pre-margin against a measured 4.88
+(−7 %), and 5.02 with `consumptionMargin` (+3 %) — the first time the model has been on the safe
+side at highway speed, where the straight line spent its entire margin to land at −2 %. On the
+142 km Palomar loop, the app's own kind of ride, consumption falls **11 %** (10.72 → 9.59 kWh for an
+SR/S; the 3109 m of climbing contributes 2.39 kWh under either model) and the plan is unchanged at
+one stop.
+
+**That 11 % is the uncomfortable part and is stated rather than buried.** Rural twisty road is this
+app's core case and has still never been measured — `arterial/rural` was unmeasured before this
+change and remains so. The fall is not a tuning choice; it is the straight line's known
+over-prediction between the anchors being removed, in the direction the 2026-11-06 ride measured.
+But it is a *more optimistic* number on unmeasured ground, which is the direction ADR-018 and
+principle 4 both warn about. If that is to be hedged before a rural ride is logged, the lever is
+`consumptionMargin`, not the curve: the margin now covers real uncertainty again instead of silently
+paying for a modelling error.
+
+**Not done.** `delayCurvySPerKM` is deliberately *not* folded into the stop-start term, although
+slowing for a corner and accelerating out of it is the same kinetic loss as a signal. A corner is
+taken at a far higher speed than a stop, so the ½mv² thrown away is a fraction of a signal's, and
+nothing has measured it — a rural twisty ride is the one that would. Also not done: no per-rider pace
+setting, no air density by elevation or temperature, no headwind, no
+drafting, and no change to the climb and descent constants, which this ride found behaving as
+designed (+422 m / −461 m netted +0.31 kWh, positive despite net descent, because climb costs four
+times what regen returns). `aeroSpeedFactor` rests on one ride and should be the first thing a
+second highway ride revisits.
