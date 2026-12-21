@@ -44,8 +44,10 @@ the reference for competitor and API facts; don't re-research what it already an
   **"Save GPX to a folder…"** (ADR-049), because macOS's share sheet has no "Save to Files". `make -C ios build|test|run`.
   On TestFlight since 2026-09-18 (0.9.0 since 2026-12-04, ADR-052; 0.1.0 build 133 before that) as **"Serpentine EV"** (ASC app id 6813768490;
   home-screen name stays "Serpentine"), internal group "Internal" with automatic distribution. `make -C server test|run|deploy|logs`. No app code yet.
-- **The public beta was submitted 2026-12-20.** iOS and Mac both at **0.9.0 build 150**, distributed
-  to the external group **"Beta testers"** and submitted for **Beta App Review** — the first such
+- **The public beta is open since 2026-12-21.** iOS and Mac both at **0.9.0 build 150**, distributed
+  to the external group **"Beta testers"**, **approved by Beta App Review on both platforms**, and the
+  public link is live and serving them — verified by loading it, which now shows the join flow
+  instead of "This beta isn't accepting any new testers right now". Submitted 2026-12-20, the first such
   submission this app has ever made (Apple rate-limits TestFlight review submissions per 24 h, so
   it is not a step to iterate through). Public link `https://testflight.apple.com/join/rDqaJ2Q1`,
   live since 2026-09-19 but serving **no build at all** until now — three months in which handing it
@@ -54,13 +56,15 @@ the reference for competitor and API facts; don't re-research what it already an
   changelog was rewritten for a cold reader first (2809 of ASC's 4000 chars): it is what a dealer's
   customer reads after scanning a QR code, and it had been incremental notes aimed at someone who
   already ran build 135.
-- **An external group's build association does not appear until Beta App Review approves.** Verified
-  2026-12-20: `set-testflight-notes.rb` reported "distributed → Beta testers" and the review
-  submission was independently confirmed `WAITING_FOR_REVIEW`, yet `/v1/builds/<id>/betaGroups` *and*
-  `/v1/betaGroups/<id>/builds` both read empty from either side. Read the **review state** as the
-  authoritative signal while a submission is pending, not the group relationship. **Re-check the
-  relationship once review approves** — if it is still empty then, the build genuinely needs adding
-  again. Per-build What to Test is a different resource and does read back immediately
+- **Read a build's group membership from the group side, never the build side.**
+  `/v1/builds/<id>/betaGroups` reads empty even when the association exists and works — measured
+  2026-12-20 while review was pending, and **again 2026-12-21 with both builds `APPROVED` and the
+  public link live and serving them**. `/v1/betaGroups/<id>/builds` is the one that tells the truth:
+  it listed `150, 150` for "Beta testers" as soon as review cleared. The note here on 2026-12-20
+  blamed the emptiness on review being pending and said to re-check after approval, expecting it to
+  fill — that was wrong, and acting on it would have meant re-adding a build that was already
+  there. It is the **direction of the query**, not the timing. Per-build What to Test is a different
+  resource and does read back immediately
   (`/v1/builds/<id>/betaBuildLocalizations`); the app-level `betaAppLocalizations.whatsNew` stays
   unset and that is correct, so don't chase it.
 - GitHub: `git@github.com:phubbard/serpentine.git`, branch `main`.

@@ -60,6 +60,19 @@ struct ResultView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .listRowSeparator(.hidden)
+                // Secondary, not equal billing: Apple Maps is already on the phone, and Google only
+                // takes nine waypoints to Apple's ten (docs/API.md), so it holds the ride to the
+                // planned roads a little less tightly. Riders who live in Google Maps still want it.
+                if !plan.handoff.googleMapsUrl.isEmpty {
+                    Button {
+                        if let url = URL(string: plan.handoff.googleMapsUrl) { openURL(url) }
+                    } label: {
+                        Label("Navigate in Google Maps", systemImage: "arrow.triangle.turn.up.right.diamond")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .listRowSeparator(.hidden)
+                }
                 if let gpxFile { shareRow(gpxFile) }
                 #if targetEnvironment(macCatalyst)
                 // On the Mac the toolbar is easy to miss, and "give me a different ride" is the most
