@@ -120,8 +120,14 @@ struct PlanView: View {
                         }
                     }
                 }
-                LabeledContent("Twistiness", value: twistLabel)
-                Slider(value: $planner.twistiness, in: 0...1, step: 0.1)
+                // Not on "Just get me there": the server nils twistiness out in normalize()
+                // (plan.go, "skips the curvy machinery") *before* it hashes the cache key, so every
+                // position of this slider returns the one cached plan. Leaving it live is how a
+                // beta tester came to report that the app ignores the control and repeats itself.
+                if !(planner.mode == .pointToPoint && planner.directRoute) {
+                    LabeledContent("Twistiness", value: twistLabel)
+                    Slider(value: $planner.twistiness, in: 0...1, step: 0.1)
+                }
                 if planner.mode != .pointToPoint && !planner.namedTurnaround {
                     Picker("Head", selection: $planner.heading) {
                         Text("Any direction").tag(Heading?.none)
