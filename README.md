@@ -14,8 +14,12 @@ quick way plus however long you'll spend on better roads. For the trips that are
 Quoted times allow for the signals, junctions and tight corners on the roads it actually picked
 rather than the free-flow figure most planners show — about a sixth more on a rural ride, closer to
 a third through town (ADR-045). Status: routing engine and API running in-house; app v0.9.0 on
-TestFlight for iPhone, iPad and Mac as "Serpentine EV", internal testers only — the public beta is
-the next step (ADR-052). Product page: <https://serpentine.phfactor.net/v1/about>; support:
+TestFlight for iPhone, iPad and Mac as "Serpentine EV". The **public beta (build 150) was submitted
+for Beta App Review on 2026-12-20** and the join link stays closed — Apple answers it with "this beta
+isn't accepting any new testers right now" — until that approves. Testing needs Apple's free
+**TestFlight** app and **iOS 18.4 or later** (so an iPhone XR/XS or newer that has actually been
+updated); a tester whose device misses that is refused at the invitation and told nothing about why,
+so the requirement has to travel with the link. Each build tests for 90 days from upload. Product page: <https://serpentine.phfactor.net/v1/about>; support:
 <https://serpentine.phfactor.net/v1/support>; privacy policy: <https://serpentine.phfactor.net/v1/privacy>. `serpentine-api` plans
 point-to-point rides, scored loops and out-and-backs with charge stops (plus backup chargers) and an
 Apple Maps handoff; try it at
