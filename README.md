@@ -25,7 +25,13 @@ so the requirement has to travel with the link. Each build tests for 90 days fro
 point-to-point rides, scored loops and out-and-backs with charge stops (plus backup chargers) and a
 handoff to Apple Maps or Google Maps — Apple takes ten waypoints to Google's nine, so it holds the
 ride to the planned roads a little more tightly; try it at
-<https://serpentine.phfactor.net/v1/>.
+<https://serpentine.phfactor.net/v1/>. A ride with both ends fixed — go somewhere, or out and back
+to a place you name — is planned by finding the genuinely different ways there and scoring them, so
+the twistiness control chooses between real alternatives rather than nudging a cost function that
+could never move the answer: Clairemont to Ramona comes back 49.7 km with almost no curvy road at
+the bottom of the slider and 62.3 km with 6.1 km of it at the top (ADR-055). Where there is more
+than one good way, the app offers another; where there is only one, it says nothing rather than
+offering a button that returns the ride already on screen.
 
 - `FEASIBILITY.md` — market survey, technical feasibility, costs, risks, sources (Sept 2026, competitor
   table amended Oct 2026)
