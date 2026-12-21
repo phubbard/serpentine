@@ -405,6 +405,12 @@ Principles that constrain every design choice here:
   actually ships by stripping markdown the way `tools/set-testflight-notes.rb` does, not by `wc -c`
   on the section.
 
+- **The public join page lags the ASC beta description.** Changed it 2026-12-21 (the app-level
+  `betaAppLocalizations.description`, one PATCH): the API reads the new text back immediately, and
+  `testflight.apple.com/join/<code>` still served the old one minutes later, with
+  `Cache-Control: no-cache` and with a cache-busting query. That is Apple's cache, not ours — don't
+  read it as a failed write and don't PATCH again. Verify the change against
+  `/v1/betaAppLocalizations/<id>`, and treat the join page as eventually consistent.
 - Team ID `NSR65JVW9F` (paid individual). Bundle ID: **`net.phfactor.serpentine`** — chosen once,
   never changed ("pick it like a tattoo"). Display name can change; bundle ID cannot.
 - Automatic signing, `-allowProvisioningUpdates`, xcconfig with gitignored `.local.xcconfig`
