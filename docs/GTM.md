@@ -151,23 +151,26 @@ Every energy number derived from the logs depends on it.
 
 ## 6. Workstream D — Android to parity
 
-**Parity is closer than it looks on paper and further than it looks in practice.** `sync.md` counts
-34 features on Android's `main` and only 2 not started — but nothing has shipped to anyone, and the
-gap that matters is not a feature count.
+**Parity is done; distribution is not.** As of 2026-12-20 every row of `sync.md` is on Android's
+`main` (0.9.0, same server, same wire), including the three that were open when this section was
+first written: the voice-navigation handoff (answered 2026-10-05 — Google Maps with the server's
+nine-waypoint URL, measured on a device), `stops`, the named turnaround, the ADR-051 tap targets,
+demo rides, and the ADR-053 client headers. Nothing has shipped to anyone: the Android column has no
+✅ because ✅ means the Play internal track, and the first upload has not been made.
 
-**The actual blocker is one unresolved design decision:** `sync.md` open question 2, the Android
-voice-navigation handoff. On iOS the Apple Maps unified URL *is* the voice-nav story — it is why the
-minimum is iOS 18.4. Android has no decided equivalent. Candidates are the Google Maps `dir` URL
-(waypoint limits unclear), OsmAnd intents, or a GPX handoff. Until that is answered, Android is a
-route viewer, not a navigation app, and shipping it would make a promise the app can't keep.
+Sequence from here, all of it Play Console work rather than code:
 
-Sequence:
-
-1. **Answer the handoff question.** Research first, design second. This is the whole workstream.
-2. Ship to the **Play internal track** — the agreed ✅ bar, mirroring TestFlight.
-3. Mirror ADR-047 (`stops`), ADR-048 (named turnaround — the one feature genuinely not started), and
-   the ADR-051 tap-target fix.
-4. Play closed → open testing.
+1. **Internal track** — the agreed ✅ bar. `make bundle` from a committed tree, drag the AAB in, add
+   the dealer staff's Google account emails as testers. No review; installs in minutes. This is the
+   fastest way to get the app onto a specific person's phone.
+2. **Maps key** — add the Play app-signing SHA-1 (Setup → App signing) and the upload key's to the
+   key's Android restriction, or every Play-delivered build gets a blank map.
+3. **Declarations** — privacy URL, Data safety (`docs/play/data-safety.md`), content rating, no ads,
+   18+. Open testing is where these become mandatory and where Play reviews the listing.
+4. **Open testing** — a public opt-in link anyone can use, the Play equivalent of TestFlight's
+   public link. The first open-testing release goes through Play review (hours to a few days).
+   Paul's Play account predates November 2023, so the "12 testers for 14 days" gate on production
+   does not apply; it never applied to testing tracks.
 
 **One GTM consequence worth deciding deliberately.** Android uses Google's Maps and Places SDKs, so
 Play's Data safety form **cannot** say "no data collected" — those SDKs report IP, device model, a

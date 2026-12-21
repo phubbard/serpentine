@@ -27,12 +27,11 @@ stops, named turnarounds, demo rides, the separated export help, 0.9.0): the who
 better on Android, plus the Play listing text, Data safety answers and store screenshots under
 `docs/play/`. Nothing is on Play yet, so the Android column still has no ✅.
 
-**One item is outstanding on Android as of 2026-12-07:** the three client headers of ADR-053
-(`X-Serpentine-Build`, `-Version`, `-Install`). The server takes them now and gates nobody, so
-nothing is broken while they are missing — but a build that sends a platform and no build number
-counts as build 0 and is under any floor that is ever set. Details in
-[For the Android side](#for-the-android-side); it also has to be answered on Play's Data safety
-form, so it is not purely a client change.
+**ADR-053's three client headers landed on Android on 2026-12-20** (build, marketing version and a
+per-install UUID kept in `SharedPreferences`, sent on `/v1/plan` and `/v1/reach` only, from
+Android build 18), and the install id is declared in `docs/play/data-safety.md` under "Device or
+other IDs". The typeable garage and the two server ceilings on consumption and AC rate came across
+the same day. Nothing is outstanding on Android; what remains is the Play upload itself.
 
 **The coffee link is live** (`buymeacoffee.com/phfactor`, claimed 2026-12-04). Both clients reach it
 the same way — through the product page their About screen links — so there was nothing to ship in
