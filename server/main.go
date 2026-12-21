@@ -641,7 +641,15 @@ func (s *server) planOnce(ctx context.Context, req *planRequest, cm *customModel
 	// listings can't loop (ADR-022).
 	for attempt := 0; ; attempt++ {
 		res := buildResult(id, req.Mode, req.Style, path, loop, ob, turnIdx, req.Stops, stations, req.Charging, req.Vehicle)
-		res.Detour = detour
+		if detour != nil {
+			res.WaysFound = detour.WaysFound
+			if !detour.reportOnly {
+				res.Detour = detour
+			}
+		}
+		if ob != nil && ob.WaysFound > 0 {
+			res.WaysFound = ob.WaysFound
+		}
 		if req.Charging == nil || s.ocm == nil {
 			return res, nil
 		}

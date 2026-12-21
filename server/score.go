@@ -129,3 +129,32 @@ func loopScore(s routeStats, targetKM float64) float64 {
 		1*frac(s.CurvyKM) +
 		2*math.Abs(s.KM-targetKM)/targetKM
 }
+
+// routeScore ranks alternatives between two fixed points (ADR-055). It is loopScore without the
+// distance-target term, because an A→B ride has no target distance to miss — and with twistiness
+// weighting the curvy reward, which is the whole reason the slider exists. A per-request custom
+// model can only tighten under LM (ADR-009), so twistiness cannot pull the shortest path towards
+// corners; here it chooses between paths that are genuinely different, which it can do.
+// Lower is better, same as loopScore.
+// extraFrac is how much longer this way is than the quickest of the candidates, as a fraction of
+// the quickest. Without it the curviest alternative always wins — measured Clairemont → Ramona,
+// twistiness 0 returned the 80-minute ride when a 62-minute one was on the table, which is not
+// what a rider who moved the slider to the bottom asked for. The price of a detour falls as
+// twistiness rises: at 0 time dominates, at 1 corners do.
+func routeScore(s routeStats, twistiness, extraFrac float64) float64 {
+	if s.KM <= 0 {
+		return math.Inf(1)
+	}
+	frac := func(km float64) float64 { return km / s.KM }
+	bad := s.RoadClass["track"] + s.RoadClass["service"]
+	for _, surf := range unpavedSurfaces {
+		bad += s.Surface[surf]
+	}
+	fast := s.RoadClass["motorway"] + s.RoadClass["trunk"]
+	return 5*frac(bad) +
+		2*frac(s.Urban["city"]) +
+		0.5*frac(s.Urban["residential"]) +
+		2*frac(fast) -
+		(1+3*twistiness)*frac(s.CurvyKM) +
+		(2-1.5*twistiness)*extraFrac
+}

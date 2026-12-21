@@ -36,14 +36,19 @@ type planRequest struct {
 	// Stops: places the rider actually gets off the bike — the errand ride. Unlike Via these
 	// become forced handoff and GPX waypoints, because a route that merely passes a pharmacy
 	// leaves Apple Maps free to drive past it (ADR-047).
-	Stops      [][2]float64  `json:"stops,omitempty"`
-	Turnaround *[2]float64   `json:"turnaround,omitempty"`
-	DistanceM  float64       `json:"distance_m,omitempty"`
-	DurationS  float64       `json:"duration_s,omitempty"`  // loop, out_and_back: ride time instead of distance
-	MaxExtraS  *float64      `json:"max_extra_s,omitempty"` // point_to_point: seconds of detour allowed over the quickest route
-	Style      string        `json:"style,omitempty"`       // point_to_point: "curvy" (default), "direct" (ADR-031) or "efficient" (ADR-034)
-	HeadingDeg *float64      `json:"heading_deg,omitempty"`
-	Seed       *int64        `json:"seed,omitempty"`
+	Stops      [][2]float64 `json:"stops,omitempty"`
+	Turnaround *[2]float64  `json:"turnaround,omitempty"`
+	DistanceM  float64      `json:"distance_m,omitempty"`
+	DurationS  float64      `json:"duration_s,omitempty"`  // loop, out_and_back: ride time instead of distance
+	MaxExtraS  *float64     `json:"max_extra_s,omitempty"` // point_to_point: seconds of detour allowed over the quickest route
+	Style      string       `json:"style,omitempty"`       // point_to_point: "curvy" (default), "direct" (ADR-031) or "efficient" (ADR-034)
+	HeadingDeg *float64     `json:"heading_deg,omitempty"`
+	Seed       *int64       `json:"seed,omitempty"`
+	// Variant picks among the distinct ways to a fixed destination, best-scoring first (ADR-055).
+	// It is what Seed is to a loop: a loop varies by choosing a different turnaround, a ride to a
+	// named place varies by choosing a different way there. The two never both apply, because a
+	// seed exists to pick an endpoint and Variant exists when the endpoint is already named.
+	Variant    int           `json:"variant,omitempty"`
 	Twistiness *float64      `json:"twistiness,omitempty"`
 	Avoid      []string      `json:"avoid,omitempty"`
 	Charging   *chargingOpts `json:"charging,omitempty"`
@@ -107,12 +112,13 @@ func (r *planRequest) normalize() error {
 		case "", "curvy":
 			r.Style = "curvy"
 		case "direct":
-			// "Get me there" skips the curvy machinery: no detour budget, no twistiness stepping.
-			r.MaxExtraS, r.Twistiness = nil, nil
+			// "Get me there" skips the curvy machinery: no detour budget, no twistiness, and no
+			// alternatives — the errand ride's whole point is not detouring (ADR-055).
+			r.MaxExtraS, r.Twistiness, r.Variant = nil, nil, 0
 		case "efficient":
 			// "Get me to a charger on what's left" (ADR-034): candidates scored by our own energy
-			// model, not by time, so neither budget applies.
-			r.MaxExtraS, r.Twistiness = nil, nil
+			// model, not by time, so neither budget applies and a different way is not wanted.
+			r.MaxExtraS, r.Twistiness, r.Variant = nil, nil, 0
 		default:
 			return badf(`style must be "curvy", "direct" or "efficient"`)
 		}
@@ -122,24 +128,35 @@ func (r *planRequest) normalize() error {
 			if err := checkLonLat("turnaround", *r.Turnaround); err != nil {
 				return err
 			}
+			// The place is the brief: distance, heading and seed exist to *choose* a turnaround
+			// and that is no longer the job (ADR-048). Variant takes over as the way to ask for
+			// a different ride, by taking a different way out (ADR-055).
 			r.DistanceM, r.HeadingDeg, r.Seed = 0, nil, nil
 			break
 		}
 		if r.DistanceM < minLoopM || r.DistanceM > maxLoopM {
 			return badf("out_and_back needs a turnaround or distance_m between 20000 and 500000")
 		}
+		r.Variant = 0 // the seed already varies this; two knobs would only split the cache
 		r.normalizeHeadingSeed()
 	case "loop":
 		if r.DistanceM < minLoopM || r.DistanceM > maxLoopM {
 			return badf("distance_m must be between 20000 and 500000 for a loop")
 		}
 		r.End, r.Turnaround = nil, nil
+		r.Variant = 0
 		r.normalizeHeadingSeed()
 	default:
 		return badf(`mode must be "loop", "out_and_back" or "point_to_point"`)
 	}
 	if r.Mode != "point_to_point" {
 		r.MaxExtraS, r.Style, r.Via, r.Stops = nil, "", nil, nil
+	}
+	if r.Variant < 0 {
+		r.Variant = 0
+	}
+	if r.Variant >= maxAlternatives {
+		r.Variant = maxAlternatives - 1 // a client cannot mint unlimited cache entries
 	}
 	if err := r.normalizeCharging(); err != nil {
 		return err
@@ -289,6 +306,23 @@ func (r *planRequest) shape(cached bool, seconds float64, platform string) planS
 	return p
 }
 
+// variantIndex clamps the requested variant into the candidates actually found, so asking for a
+// fourth way where there are two returns the second rather than an error — the client learns how
+// many there are from ways_found and stops offering the button, but a stale request shouldn't 500.
+func (r *planRequest) variantIndex(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	v := r.Variant
+	if v < 0 {
+		v = 0
+	}
+	if v >= n {
+		v = n - 1
+	}
+	return v
+}
+
 func (r *planRequest) cacheKey() string {
 	b, _ := json.Marshal(r)
 	sum := sha256.Sum256(append([]byte(profileVersion+"\n"), b...))
@@ -373,12 +407,18 @@ type planResult struct {
 	Stats        routeStats       `json:"stats"`
 	Loop         *loopInfo        `json:"loop,omitempty"`
 	Detour       *detourInfo      `json:"detour,omitempty"` // point_to_point with max_extra_s
-	Budget       *budgetInfo      `json:"budget,omitempty"` // duration_s requests only
-	OutAndBack   *outBackInfo     `json:"out_and_back,omitempty"`
-	Energy       *energySummary   `json:"energy,omitempty"`   // charging requests only
-	Chargers     []charger        `json:"chargers,omitempty"` // charging requests only
-	Handoff      handoff          `json:"handoff"`
-	GPXURL       string           `json:"gpx_url"`
+	// WaysFound: how many genuinely different routes were found for a ride whose ends are both
+	// fixed — an A→B, or an out-and-back to a named turnaround (ADR-055). The client offers
+	// "another way there" only when this is above 1, so that the button can never return the
+	// identical ride, which is the complaint ADR-055 came from. Absent where it means nothing:
+	// a loop and an unnamed out-and-back vary by seed instead.
+	WaysFound  int            `json:"ways_found,omitempty"`
+	Budget     *budgetInfo    `json:"budget,omitempty"` // duration_s requests only
+	OutAndBack *outBackInfo   `json:"out_and_back,omitempty"`
+	Energy     *energySummary `json:"energy,omitempty"`   // charging requests only
+	Chargers   []charger      `json:"chargers,omitempty"` // charging requests only
+	Handoff    handoff        `json:"handoff"`
+	GPXURL     string         `json:"gpx_url"`
 }
 
 // nearestIdx is the polyline vertex closest to pt, which is how an off-route point (a charger, an

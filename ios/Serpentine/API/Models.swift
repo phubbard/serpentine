@@ -36,6 +36,11 @@ struct PlanRequest: Encodable, Sendable {
     var style: String?
     var headingDeg: Double?
     var seed: Int?
+    /// Which of the distinct ways to a fixed destination to take, best-scoring first (ADR-055).
+    /// What `seed` is to a loop: a loop varies by choosing a different turnaround, a ride to a
+    /// named place varies by choosing a different way there. Never send both — the server clears
+    /// whichever cannot apply, and sending the other would only split the cache.
+    var variant: Int?
     var twistiness: Double
     var charging: ChargingOptions?
     var vehicle: VehicleWire?
@@ -100,6 +105,11 @@ struct PlanResult: Codable, Sendable, Identifiable, Hashable {
     let loop: LoopInfo?
     let budget: Budget?
     let detour: Detour?
+    /// How many genuinely different routes the server found for a ride with both ends fixed
+    /// (ADR-055). Absent for a loop or an unnamed out-and-back, which vary by seed instead. The
+    /// app offers "another way there" only when this is above 1, so the button can never come
+    /// back with the ride already on screen.
+    let waysFound: Int?
     let outAndBack: OutAndBackInfo?
     let energy: Energy?
     let chargers: [Charger]?

@@ -40,6 +40,9 @@ type outBackInfo struct {
 	Score      float64    `json:"score"`
 	Candidates int        `json:"candidates"`
 	Failed     int        `json:"failed"`
+	// WaysFound: distinct ways to a named turnaround (ADR-055), 0 when the server chose the
+	// turnaround itself — that case varies by seed and the client already offers "another one".
+	WaysFound int `json:"ways_found,omitempty"`
 }
 
 type featureCollection struct {
@@ -176,17 +179,25 @@ type outBackTry struct {
 	heading    float64
 	radiusKM   float64
 	turnaround [2]float64
-	out, back  *ghPath
-	shared     float64
-	stats      routeStats
-	score      float64
-	err        error
+	// presetOut is an outbound leg already chosen by the caller — one of the distinct ways to a
+	// named turnaround (ADR-055). The return leg is still computed here, because it depends on
+	// which way out this is: the corridor penalty is built from the outbound polyline.
+	presetOut *ghPath
+	out, back *ghPath
+	shared    float64
+	stats     routeStats
+	score     float64
+	err       error
 }
 
 func (s *server) tryOutBack(ctx context.Context, start [2]float64, t *outBackTry, cm *customModel, targetKM float64) {
-	t.out, t.err = s.gh.route(ctx, ghRequest{Points: [][2]float64{start, t.turnaround}, CustomModel: cm})
-	if t.err != nil {
-		return
+	if t.presetOut != nil {
+		t.out = t.presetOut
+	} else {
+		t.out, t.err = s.gh.route(ctx, ghRequest{Points: [][2]float64{start, t.turnaround}, CustomModel: cm})
+		if t.err != nil {
+			return
+		}
 	}
 	back := corridorModel(cm, t.out.Points.Coordinates)
 	t.back, t.err = s.gh.route(ctx, ghRequest{Points: [][2]float64{t.turnaround, start}, CustomModel: back})
@@ -210,7 +221,20 @@ func (s *server) planOutBack(ctx context.Context, r *planRequest, cm *customMode
 	var tries []*outBackTry
 	targetKM := r.DistanceM / 1000
 	if r.Turnaround != nil {
-		tries = []*outBackTry{{turnaround: *r.Turnaround}}
+		// The place is fixed, so the only thing left to vary is the way there (ADR-055). Each
+		// distinct way out gets its own return leg, which differs too: the corridor penalty is
+		// built from the outbound polyline, so a different way out gives a different way home.
+		twist := 0.0
+		if r.Twistiness != nil {
+			twist = *r.Twistiness
+		}
+		outs, err := s.alternativesFor(ctx, [][2]float64{*r.Start, *r.Turnaround}, cm, twist)
+		if err != nil {
+			return nil, 0, nil, err
+		}
+		for i := range outs {
+			tries = append(tries, &outBackTry{turnaround: *r.Turnaround, presetOut: &outs[i]})
+		}
 	} else {
 		var headings []float64
 		if r.HeadingDeg != nil {
@@ -254,11 +278,17 @@ func (s *server) planOutBack(ctx context.Context, r *planRequest, cm *customMode
 				pool = append(pool, t)
 			}
 		}
-		seed := int64(0)
-		if r.Seed != nil {
-			seed = *r.Seed - 1
+		if r.Turnaround != nil {
+			// Ranked best-first and chosen by variant: "another way there" steps through them in
+			// descending quality, rather than rotating by a seed that no longer exists here.
+			best = ranked[r.variantIndex(len(ranked))]
+		} else {
+			seed := int64(0)
+			if r.Seed != nil {
+				seed = *r.Seed - 1
+			}
+			best = pool[((seed%int64(len(pool)))+int64(len(pool)))%int64(len(pool))]
 		}
-		best = pool[((seed%int64(len(pool)))+int64(len(pool)))%int64(len(pool))]
 	}
 	if best == nil {
 		for _, t := range tries {
@@ -286,6 +316,9 @@ func (s *server) planOutBack(ctx context.Context, r *planRequest, cm *customMode
 		Turnaround: lonLat(best.out.Points.Coordinates[len(best.out.Points.Coordinates)-1]),
 		HeadingDeg: best.heading, OutKM: round1(best.out.Distance / 1000), BackKM: round1(best.back.Distance / 1000),
 		SharedKM: round1(best.shared), Score: math.Round(best.score*1000) / 1000, Candidates: n, Failed: failed,
+	}
+	if r.Turnaround != nil {
+		info.WaysFound = len(ranked)
 	}
 	if r.Turnaround == nil {
 		info.TargetM = r.DistanceM

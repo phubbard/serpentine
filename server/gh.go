@@ -36,6 +36,13 @@ type ghRequest struct {
 	// POST bodies take "headings"; "heading" is silently ignored (infra/README.md gotchas).
 	Headings    []float64    `json:"headings,omitempty"`
 	CustomModel *customModel `json:"custom_model,omitempty"`
+	// Alternatives (ADR-055). AltExploration is the one that matters: below ~1.5 GraphHopper
+	// silently returns a single path, which reads as "there is no other way here" — it does that
+	// even for San Diego to Los Angeles, where I-5 and I-15 are both obvious.
+	AltMaxPaths    int     `json:"alternative_route.max_paths,omitempty"`
+	AltMaxWeight   float64 `json:"alternative_route.max_weight_factor,omitempty"`
+	AltMaxShare    float64 `json:"alternative_route.max_share_factor,omitempty"`
+	AltExploration float64 `json:"alternative_route.max_exploration_factor,omitempty"`
 }
 
 type customModel struct {
@@ -124,6 +131,16 @@ type ghError struct {
 func (e *ghError) Error() string { return fmt.Sprintf("graphhopper %d: %s", e.Status, e.Message) }
 
 func (c *ghClient) route(ctx context.Context, req ghRequest) (*ghPath, error) {
+	paths, err := c.routeAll(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return &paths[0], nil
+}
+
+// routeAll is route but keeps every path GraphHopper returned. Only an alternative_route request
+// has more than one; everything else goes through route and takes the first.
+func (c *ghClient) routeAll(ctx context.Context, req ghRequest) ([]ghPath, error) {
 	if req.Profile == "" {
 		req.Profile = "motorcycle"
 	}
@@ -149,10 +166,19 @@ func (c *ghClient) route(ctx context.Context, req ghRequest) (*ghPath, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseGHResponse(resp.StatusCode, data)
+	return parseGHPaths(resp.StatusCode, data)
 }
 
+// parseGHResponse keeps the single-path shape the tests and older callers expect.
 func parseGHResponse(status int, data []byte) (*ghPath, error) {
+	paths, err := parseGHPaths(status, data)
+	if err != nil {
+		return nil, err
+	}
+	return &paths[0], nil
+}
+
+func parseGHPaths(status int, data []byte) ([]ghPath, error) {
 	var r ghResponse
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("graphhopper %d: undecodable response: %w", status, err)
@@ -166,7 +192,7 @@ func parseGHResponse(status int, data []byte) (*ghPath, error) {
 	if len(r.Paths) == 0 {
 		return nil, &ghError{Status: 400, Message: "no path"}
 	}
-	return &r.Paths[0], nil
+	return r.Paths, nil
 }
 
 type ghInfo struct {

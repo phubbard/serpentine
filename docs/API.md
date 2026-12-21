@@ -73,6 +73,10 @@ Status: `point_to_point`, `loop`, `out_and_back`, `charging` and `POST /reach` i
                                     //   (1800 – 28800); see "budget" in the response
   "heading_deg": 90,                // loop, out_and_back: optional; omitted = try 8 directions
   "seed": 7,                        // loop, out_and_back: optional, default 1; change it for another
+  "variant": 1,                     // point_to_point, or out_and_back with a turnaround: which of
+                                    //   the distinct ways there to take, 0 = best (ADR-055). What
+                                    //   seed is to a loop. Cleared where it cannot apply, so the
+                                    //   two never both count; out of range is clamped, not refused
   "twistiness": 0.5,                // 0..1, default 0.5 → per-request custom_model (ADR-009)
   "avoid": ["unpaved", "ferries"],  // default both; [] to allow them
   "charging": {                     // optional; omitted or enabled=false → no energy/chargers
@@ -413,22 +417,43 @@ Three consequences for a client:
 The rates are honest estimates that have **not** been fitted to a logged ride yet; they err late
 rather than early on purpose. `docs/calibration.md` says what to measure.
 
-## Detour budgets (`max_extra_s`, `point_to_point`)
+## Another way there (`variant`, `ways_found`) and detour budgets (`max_extra_s`)
 
-"Get me there, but I'll spend fifteen minutes on better roads." The server routes the quick way first
-(same `avoid` rules, no curvature preference) as the baseline, then tries the requested `twistiness`
-and, if that overruns the baseline plus `max_extra_s`, steps it down (`detourSteps`: full, two thirds,
-one third) until one fits. At most four routes, each ~100–300 ms. Without `max_extra_s` the mode is
-unchanged: one route at the requested twistiness.
+A ride with both ends fixed is planned by asking GraphHopper for the genuinely **different** ways
+there, scoring them and keeping the best (ADR-055). One routing call, whatever the budget. This
+replaced tightening the cost function and hoping the shortest path moved, which it does not: a
+per-request custom model may only tighten under LM (ADR-009), so `twistiness` could penalise
+straight roads but never reward curvy ones, and the argmin between two fixed points rarely shifted.
+
+Every plan whose ends are both fixed carries the count at the top level:
 
 ```json
-"detour": { "fastest_s": 1440, "extra_s": 120, "max_extra_s": 900, "twistiness": 0.9, "fits": true }
+"ways_found": 3
 ```
 
-`fits: false` means no curvy variant came in under the cap, so the plan is the quick way. `extra_s`
-near zero means the quick way already *is* the best road — common in a flat street grid, where a
-detour budget buys nothing at all (measured San Jose → Santa Clara: 0.1 km of curvy road whatever the
-budget).
+Ask for a different one with `variant`, 0-based, best-scoring first. **Show a "another way there"
+control only when `ways_found` is above 1** — four miles across a street grid has exactly one way
+and no amount of asking invents a second, and a control that returns the ride already on screen is
+the defect ADR-055 came from. Absent for a loop and an unnamed out-and-back, which vary by `seed`.
+
+Scoring prices the detour: a longer way costs `(2 - 1.5 × twistiness) × (its time − the quickest
+time) / the quickest time`, so twistiness 0 returns the quick way and 1 pays for corners. Measured
+Clairemont → Ramona: twistiness 0 gives 49.7 km with 0.2 km of curvy road, twistiness 1 gives
+62.3 km with 6.1 km.
+
+With `max_extra_s`, the budget filters that ranking (it does not re-rank, so "another way" keeps
+stepping through them in the order the rider first saw). If nothing fits, the ranking stands and the
+quickest way is still a ride.
+
+```json
+"detour": { "fastest_s": 1440, "extra_s": 120, "max_extra_s": 900, "twistiness": 0.9,
+            "fits": true, "ways_found": 3 }
+```
+
+The `detour` block appears only when `max_extra_s` was sent; `ways_found` is on the plan itself, so
+an out-and-back to a named turnaround can answer the same question without one. `extra_s` near zero
+means the quick way already *is* the best road — common in a flat street grid, where a detour budget
+buys nothing at all (measured San Jose → Santa Clara: 0.1 km of curvy road whatever the budget).
 
 ## Charger reliability (`reliability`)
 

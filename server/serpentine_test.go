@@ -640,7 +640,8 @@ func TestDetourBudget(t *testing.T) {
 		t.Errorf("%d routing calls for a plain A→B, want 1", n)
 	}
 
-	// With a budget: a baseline route plus the twistiness attempt, and the cost reported.
+	// With a budget: still one routing call. The alternatives arrive together and the budget
+	// filters them here, so asking for a detour costs no extra round trip (ADR-055).
 	calls.Store(0)
 	code, res = post(t, api.URL+"/v1/plan",
 		`{"mode":"point_to_point","start":[-117.2,32.9],"end":[-116.8,33.0],"twistiness":0.9,"max_extra_s":900}`)
@@ -658,8 +659,14 @@ func TestDetourBudget(t *testing.T) {
 	if d["extra_s"].(float64) != 0 || d["twistiness"].(float64) != 0.9 || !d["fits"].(bool) {
 		t.Errorf("detour = %v", d)
 	}
-	if n := int(calls.Load()); n > len(detourSteps)+1 {
-		t.Errorf("%d routing calls: the step-down isn't bounded", n)
+	// ways_found is what the client gates "another way there" on, and it rides on the plan
+	// itself, not the detour block — an out-and-back to a named turnaround has no detour block
+	// and still has to answer the same question.
+	if res["ways_found"].(float64) < 1 {
+		t.Errorf("ways_found = %v, want at least the one way we got", res["ways_found"])
+	}
+	if n := int(calls.Load()); n != 1 {
+		t.Errorf("%d routing calls for a budgeted A→B, want 1", n)
 	}
 
 	// A detour budget is meaningless without a destination, and out of range is a 400.

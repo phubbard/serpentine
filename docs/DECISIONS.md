@@ -2185,3 +2185,28 @@ deterministic *by design* so "another one" cannot differ. No re-import — this 
 ADR-009's 63-minute penalty does not apply. No change to the base profile. The ADR-047 `ghPath`
 stitch stays unbuilt and is now probably unnecessary for A→B, though it is still the only answer for
 the errand ride's "fun half".
+
+**Addendum, same day, from building it.** Two things the decision above did not anticipate, both
+found by measurement rather than review.
+
+*Alternatives are a two-point feature.* GraphHopper answers a three-point `alternative_route` with
+`400: "Currently alternative routes work only with start and end point. You tried to use: 3
+points"`. A resumed ride carries up to 16 `via` samples (ADR-035) and an errand ride up to 6 `stops`
+(ADR-047), so routing those through the new path would have 400'd two shipped features outright.
+`alternativesFor` now falls back to a single route whenever it is not handed exactly two points,
+which is the honest answer for both anyway: the rider has already said which roads to use.
+`ways_found` is then 1 and the client offers nothing.
+
+*Scoring a route needs a price for time, which scoring a loop did not.* `loopScore` is anchored by
+`2·|KM − targetKM|/targetKM`; an A→B ride has no target distance, and dropping that term left
+nothing opposing the curvy reward — so the curviest alternative won at every setting, and
+twistiness 0 returned an 80-minute ride with a 62-minute one on the table. That is worse than the
+behaviour being replaced. `routeScore` adds `(2 − 1.5·twistiness) × (time − quickest)/quickest`, so
+the price of a detour falls as the rider asks for more corners. Measured Clairemont → Ramona on the
+production graph: **twistiness 0 → 49.7 km with 0.2 km of curvy road; twistiness 1 → 62.3 km with
+6.1 km.** The slider moves the route by thirty times its curvy distance, where before it did not
+move it at all.
+
+Worth stating plainly, because it is the second time in this project a scoring change has been
+caught by a sweep rather than by reading: the first implementation passed every test and was a
+regression. Nothing asserted that a rider asking for the quick way gets it.

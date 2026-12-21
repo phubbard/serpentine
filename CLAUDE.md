@@ -180,6 +180,22 @@ the reference for competitor and API facts; don't re-research what it already an
   `b97a203e60`). The app now hides that button for any fully specified ride, which also fixed the
   same long-standing defect on point-to-point. `server/turnaround_test.go` pins the normalisation
   the client depends on.
+- **A ride with both ends fixed now varies by taking a different way there (ADR-055, 2026-12-21).**
+  A beta tester reported "Go somewhere" repeating itself. Two causes: the twistiness slider stayed
+  live under "Just get me there", where `normalize` nils it out *before* `cacheKey` hashes, so every
+  position returned one cached object; and twistiness could not move an A→B route at any scale,
+  because an LM custom model may only tighten (ADR-009) — it penalises straight roads and never
+  rewards curvy ones. A→B and a named turnaround now ask GraphHopper for the genuinely different
+  ways and score them. **The unlock is `alternative_route.max_exploration_factor`**: at its default
+  GraphHopper returns ONE path and no error, even San Diego → LA where I-5 and I-15 are both
+  obvious; 1.5 returns three in 161 ms. `variant` is what `seed` is to a loop, `ways_found` rides on
+  the plan, and the app shows "another way" only when it is above 1 — four miles of street grid has
+  one way and a button that returns the ride on screen *is* the original bug. **Two traps, both
+  measured:** alternatives are a **two-point** feature (a 3-point request is a 400, so resumed rides
+  and errand rides fall back to one route, or both shipped features break), and `routeScore` needs a
+  **price for time** — without it the curviest route won at every setting and twistiness 0 returned
+  an 80-minute ride with a 62-minute one available, worse than what it replaced. Now
+  twistiness 0 → 49.7 km / 0.2 km curvy, twistiness 1 → 62.3 km / 6.1 km.
 - Rate limits (ADR-030): 24 plans in flight, 20/min per caller (burst 8), 429 + Retry-After. Measured
   ceiling ~16 plans/s at 32 concurrent. `make -C server deploy` retries the launchd bootstrap: doing
   it immediately after a bootout fails with "Input/output error" and leaves the service down.

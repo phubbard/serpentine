@@ -3,19 +3,14 @@ package main
 import (
 	"context"
 	"math"
+	"sort"
 	"sync"
 )
 
 // A→B with a detour budget. A rider going somewhere has a deadline, so "curvy" has a price cap:
-// max_extra_s is how much longer than the quickest way they'll accept. We route the quick way first
-// as the baseline, then try the requested twistiness and, if that overruns, progressively tamer
-// models until one fits. Each route is one GraphHopper call (~100-300 ms), so the whole thing costs
-// at most detourSteps+1 calls.
+// max_extra_s is how much longer than the quickest way they'll accept. We ask GraphHopper for the
+// genuinely different ways there, score them, and keep the best one the budget allows (ADR-055).
 //
-// Stepping down beats searching for a target time: twistiness maps to a priority multiplier, not to
-// minutes, and the relationship is different on every pair of points.
-var detourSteps = []float64{1.0, 0.66, 0.33}
-
 // detourInfo tells the rider what the curves cost them.
 type detourInfo struct {
 	FastestS   float64 `json:"fastest_s"`   // the quick way, same avoid rules
@@ -23,6 +18,78 @@ type detourInfo struct {
 	MaxExtraS  float64 `json:"max_extra_s"` // what they allowed
 	Twistiness float64 `json:"twistiness"`  // what we could afford, <= the request's
 	Fits       bool    `json:"fits"`        // false: even the quick way is all there is
+	// reportOnly marks a block that exists only to carry WaysFound out of the planner; main reads
+	// the count and drops the block rather than inventing a detour the rider never asked for.
+	reportOnly bool
+	// WaysFound is how many distinct routes were found, after any budget filter. The client shows
+	// "another way there" only when this is above 1 — a button that returns the identical ride is
+	// the very complaint that produced ADR-055.
+	WaysFound int `json:"ways_found"`
+}
+
+// Alternatives, ADR-055. maxAlternatives is what we ask GraphHopper for; altExploration is the
+// knob that actually unlocks them (1.2 returns one path, 1.5 returns three, above that costs
+// latency and finds nothing more). altMaxShare lets two alternatives overlap by half: tighten it
+// and the count drops, which is the right trade if "another way" reads as the same way again.
+const (
+	maxAlternatives = 3
+	altMaxWeight    = 1.8
+	altMaxShare     = 0.5
+	altExploration  = 1.5
+)
+
+// alternativesFor returns the distinct ways from the first point to the last, best-scoring first.
+// One GraphHopper call, whatever the budget: a detour budget filters this slice, it does not need
+// a second round trip. The returned slice is never empty — if GraphHopper offers nothing else, it
+// holds the one path it did offer.
+func (s *server) alternativesFor(ctx context.Context, points [][2]float64, cm *customModel,
+	twistiness float64) ([]ghPath, error) {
+	if len(points) != 2 {
+		// GraphHopper: "Currently alternative routes work only with start and end point. You tried
+		// to use: 3 points" — a 400, verified against the production graph 2026-12-21. A resumed
+		// ride carries up to 16 via samples (ADR-035) and an errand ride up to 6 stops (ADR-047),
+		// so without this guard both shipped features would fail outright. One way there is the
+		// honest answer for them anyway: the rider already said which roads to use.
+		path, err := s.gh.route(ctx, ghRequest{Points: points, CustomModel: cm})
+		if err != nil {
+			return nil, err
+		}
+		return []ghPath{*path}, nil
+	}
+	paths, err := s.gh.routeAll(ctx, ghRequest{
+		Points: points, CustomModel: cm,
+		Algorithm: "alternative_route", AltMaxPaths: maxAlternatives,
+		AltMaxWeight: altMaxWeight, AltMaxShare: altMaxShare, AltExploration: altExploration,
+	})
+	if err != nil {
+		return nil, err
+	}
+	type scored struct {
+		p     ghPath
+		score float64
+	}
+	// The quickest of the candidates is what a detour is priced against.
+	quickest := math.Inf(1)
+	for i := range paths {
+		if t := rideTimeOf(&paths[i]); t < quickest {
+			quickest = t
+		}
+	}
+	keep := make([]scored, 0, len(paths))
+	for _, p := range paths {
+		cum := cumulativeKM(p.Points.Coordinates)
+		extra := 0.0
+		if quickest > 0 {
+			extra = (rideTimeOf(&p) - quickest) / quickest
+		}
+		keep = append(keep, scored{p, routeScore(computeStats(&p, cum), twistiness, extra)})
+	}
+	sort.SliceStable(keep, func(a, b int) bool { return keep[a].score < keep[b].score })
+	out := make([]ghPath, len(keep))
+	for i, k := range keep {
+		out[i] = k.p
+	}
+	return out, nil
 }
 
 // planAtoB routes point_to_point. Without max_extra_s it is a single route at the requested
@@ -40,40 +107,58 @@ func (s *server) planAtoB(ctx context.Context, r *planRequest, cm *customModel) 
 		path, err := s.gh.route(ctx, ghRequest{Points: points, Profile: "direct"})
 		return path, nil, err
 	}
-	if r.MaxExtraS == nil {
-		path, err := s.gh.route(ctx, ghRequest{Points: points, CustomModel: cm})
-		return path, nil, err
+	// Alternatives, not a tightened cost (ADR-055). The old ladder stepped the twistiness
+	// multiplier down until a route fit the budget, which assumed the multiplier moved the route
+	// at all — measured at 50 km it does not, because LM only allows tightening and the argmin
+	// between two fixed points rarely shifts. One alternative_route call costs about what one
+	// route call costs and returns paths that are actually different.
+	twist := 0.0
+	if r.Twistiness != nil {
+		twist = *r.Twistiness
 	}
-	// Baseline: no curvature preference, but the same surfaces and ferries the rider excluded.
-	fastest, err := s.gh.route(ctx, ghRequest{Points: points, CustomModel: customModelFor(0, r.Avoid)})
+	// The quick way, with the rider's own surface and ferry exclusions, is the baseline a detour
+	// budget is measured against — and GraphHopper returns it as the first alternative.
+	alts, err := s.alternativesFor(ctx, points, cm, twist)
 	if err != nil {
 		return nil, nil, err
 	}
-	fastestS := rideTimeOf(fastest)
-	budgetS := fastestS + *r.MaxExtraS
-
-	best, bestTwist := fastest, 0.0
-	for _, step := range detourSteps {
-		twist := *r.Twistiness * step
-		if twist <= 0 {
-			continue
-		}
-		path, err := s.gh.route(ctx, ghRequest{Points: points, CustomModel: customModelFor(twist, r.Avoid)})
-		if err != nil {
-			return nil, nil, err
-		}
-		if rideTimeOf(path) <= budgetS {
-			best, bestTwist = path, twist
-			break // the first that fits is the twistiest that fits
+	fastestS := math.Inf(1)
+	for i := range alts {
+		if t := rideTimeOf(&alts[i]); t < fastestS {
+			fastestS = t
 		}
 	}
-	return best, &detourInfo{
+	if r.MaxExtraS != nil {
+		// The budget filters the ranking; it does not re-rank. Keeping the order means "another
+		// way there" steps through them in the same descending quality the rider saw first.
+		budgetS := fastestS + *r.MaxExtraS
+		within := alts[:0:0]
+		for i := range alts {
+			if rideTimeOf(&alts[i]) <= budgetS {
+				within = append(within, alts[i])
+			}
+		}
+		if len(within) > 0 {
+			alts = within
+		}
+		// If nothing fits, the quickest way is still a ride: keep the full ranking and let the
+		// variant clamp to it, rather than failing a request the rider can perfectly well use.
+	}
+	best := &alts[r.variantIndex(len(alts))]
+	info := &detourInfo{
 		FastestS:   math.Round(fastestS),
 		ExtraS:     math.Round(rideTimeOf(best) - fastestS),
-		MaxExtraS:  *r.MaxExtraS,
-		Twistiness: math.Round(bestTwist*100) / 100,
-		Fits:       bestTwist > 0,
-	}, nil
+		Twistiness: twist,
+		Fits:       true,
+		WaysFound:  len(alts),
+	}
+	if r.MaxExtraS == nil {
+		// No budget asked for, so no detour block in the response (docs/API.md). The count still
+		// travels: main attaches it to the plan, where it means the same thing in every mode.
+		return best, &detourInfo{WaysFound: len(alts), reportOnly: true}, nil
+	}
+	info.MaxExtraS = *r.MaxExtraS
+	return best, info, nil
 }
 
 // The errand profile is the only base without freeway penalties baked in, so an efficient route

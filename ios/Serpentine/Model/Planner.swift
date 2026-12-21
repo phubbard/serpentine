@@ -88,6 +88,9 @@ final class Planner {
     private(set) var errorMessage: String?
     var result: PlanResult?
     private var seed = 1
+    /// Which of the ways to a fixed destination is on screen (ADR-055). Seed's counterpart: the
+    /// server clears whichever of the two cannot apply, so only one is ever doing anything.
+    private var variant = 0
 
     private let api: SerpentineAPI
 
@@ -103,11 +106,22 @@ final class Planner {
     /// exist to *choose* a turnaround and that is no longer its job.
     var namedTurnaround: Bool { mode == .outAndBack && destination != nil }
 
-    /// Whether "another one like this" can actually come back with a different ride. It needs a
-    /// seed for the server to vary, and only an unnamed loop or out-and-back has one — a named
-    /// turnaround and an A-to-B both have fixed ends, so the seed is normalised away and the
-    /// replan returns the identical plan id. Measured against production, not assumed.
-    var canPlanAnother: Bool { mode == .loop || (mode == .outAndBack && destination == nil) }
+    /// Whether "another one like this" can actually come back with a different ride.
+    ///
+    /// A loop or an unnamed out-and-back varies by seed, and always has somewhere else to go. A
+    /// ride with both ends fixed varies by taking a different way there (ADR-055), and whether
+    /// there *is* another way is a question only the server can answer — four miles across a
+    /// street grid has one way and no amount of asking invents a second. So this reads
+    /// `ways_found` off the last plan rather than guessing from the mode: offering a button that
+    /// returns the ride already on screen is the complaint that produced ADR-055 in the first
+    /// place, and a mode predicate would walk straight back into it.
+    var canPlanAnother: Bool {
+        if mode == .loop || (mode == .outAndBack && destination == nil) { return true }
+        guard mode == .pointToPoint || namedTurnaround else { return false }
+        // Nil means a server too old to answer, or a style with no alternatives (direct,
+        // efficient). Both mean: don't offer it.
+        return (result?.waysFound ?? 0) > 1
+    }
 
     func request(seed: Int) -> PlanRequest? {
         guard let start, canPlan else { return nil }
@@ -129,6 +143,7 @@ final class Planner {
             style: goingSomewhere ? (directRoute ? "direct" : "curvy") : nil,
             headingDeg: byBudget ? heading?.rawValue : nil,
             seed: byBudget ? seed : nil,
+            variant: byBudget ? nil : variant,
             twistiness: twistiness,
             charging: charging ? ChargingOptions(socStart: socPercent / 100,
                                                 reserveForBackup: reserveForBackup) : nil,
@@ -137,9 +152,12 @@ final class Planner {
     }
 
     /// Plans a new ride; `another` asks for a different one with the same settings. Each server
-    /// plan already tries seeds n and n+1, so "another" steps by two.
+    /// plan already tries seeds n and n+1, so "another" steps by two. A ride with both ends fixed
+    /// has no seed and steps `variant` instead (ADR-055); the server clamps it to the ways it
+    /// actually found, so running off the end returns the last one rather than failing.
     func plan(another: Bool = false) async {
         seed = another ? seed + 2 : 1
+        variant = another ? variant + 1 : 0
         guard let req = request(seed: seed) else {
             errorMessage = "Choose a start point first."
             return

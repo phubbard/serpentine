@@ -410,10 +410,47 @@ final class NoStopsGPXProtocol: URLProtocol, @unchecked Sendable {
     p.mode = .outAndBack
     #expect(p.canPlanAnother, "the server picks among eight headings")
 
-    // Each of these fixes both ends of the ride, so the seed is normalised away and a replan
-    // returns the same plan id. Offering "another" would spin and change nothing.
+    // Both ends fixed. Before a plan has come back there is nothing to go on, and a ride whose
+    // ends are fixed has no seed to vary, so the button stays away (ADR-048).
     p.destination = StartPoint(name: "Julian", coordinate: [-116.6017, 33.0786].coordinate)
     #expect(!p.canPlanAnother)
     p.mode = .pointToPoint
     #expect(!p.canPlanAnother)
+}
+
+/// ADR-055: a ride with both ends fixed varies by taking a different way there, and only the
+/// server knows whether another way exists. Four miles across a street grid has exactly one, so
+/// the button has to follow `ways_found` and not the mode — offering one that returns the ride
+/// already on screen is the bug that started all this.
+@MainActor @Test func anotherWayThereFollowsWhatTheServerFound() throws {
+    let plan = try fixture("plan_outback")
+    let p = Planner()
+    p.start = StartPoint(name: "Clairemont", coordinate: [-117.2116, 32.867].coordinate)
+    p.mode = .pointToPoint
+    p.destination = StartPoint(name: "Julian", coordinate: [-116.6017, 33.0786].coordinate)
+
+    p.result = plan.withWaysFound(nil)
+    #expect(!p.canPlanAnother, "a server that doesn't answer is a server with nothing to offer")
+    p.result = plan.withWaysFound(1)
+    #expect(!p.canPlanAnother, "one way there is not another way there")
+    p.result = plan.withWaysFound(3)
+    #expect(p.canPlanAnother)
+
+    // The same holds for an out-and-back to a named turnaround: it varies by the way out.
+    p.mode = .outAndBack
+    #expect(p.canPlanAnother)
+    p.result = plan.withWaysFound(1)
+    #expect(!p.canPlanAnother)
+}
+
+extension PlanResult {
+    /// Re-decodes the plan with a different `ways_found`, the way RideProgressTests reshapes a
+    /// fixture: the struct's fields are all `let`, and a fixture is the only honest source of one.
+    func withWaysFound(_ n: Int?) -> PlanResult {
+        var dict = try! JSONSerialization.jsonObject(
+            with: try! SerpentineAPI.encoder().encode(self)) as! [String: Any]
+        if let n { dict["ways_found"] = n } else { dict.removeValue(forKey: "ways_found") }
+        let data = try! JSONSerialization.data(withJSONObject: dict)
+        return try! SerpentineAPI.decoder().decode(PlanResult.self, from: data)
+    }
 }
