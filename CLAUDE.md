@@ -44,6 +44,25 @@ the reference for competitor and API facts; don't re-research what it already an
   **"Save GPX to a folder…"** (ADR-049), because macOS's share sheet has no "Save to Files". `make -C ios build|test|run`.
   On TestFlight since 2026-09-18 (0.9.0 since 2026-12-04, ADR-052; 0.1.0 build 133 before that) as **"Serpentine EV"** (ASC app id 6813768490;
   home-screen name stays "Serpentine"), internal group "Internal" with automatic distribution. `make -C server test|run|deploy|logs`. No app code yet.
+- **The public beta was submitted 2026-12-20.** iOS and Mac both at **0.9.0 build 150**, distributed
+  to the external group **"Beta testers"** and submitted for **Beta App Review** — the first such
+  submission this app has ever made (Apple rate-limits TestFlight review submissions per 24 h, so
+  it is not a step to iterate through). Public link `https://testflight.apple.com/join/rDqaJ2Q1`,
+  live since 2026-09-19 but serving **no build at all** until now — three months in which handing it
+  to anyone would have shown them an empty page. Tester cap set to **50** on the same day; it had
+  been uncapped, and a link cannot be un-shared, so the cap is the only brake. The `## [0.9.0]`
+  changelog was rewritten for a cold reader first (2809 of ASC's 4000 chars): it is what a dealer's
+  customer reads after scanning a QR code, and it had been incremental notes aimed at someone who
+  already ran build 135.
+- **An external group's build association does not appear until Beta App Review approves.** Verified
+  2026-12-20: `set-testflight-notes.rb` reported "distributed → Beta testers" and the review
+  submission was independently confirmed `WAITING_FOR_REVIEW`, yet `/v1/builds/<id>/betaGroups` *and*
+  `/v1/betaGroups/<id>/builds` both read empty from either side. Read the **review state** as the
+  authoritative signal while a submission is pending, not the group relationship. **Re-check the
+  relationship once review approves** — if it is still empty then, the build genuinely needs adding
+  again. Per-build What to Test is a different resource and does read back immediately
+  (`/v1/builds/<id>/betaBuildLocalizations`); the app-level `betaAppLocalizations.whatsNew` stays
+  unset and that is correct, so don't chase it.
 - GitHub: `git@github.com:phubbard/serpentine.git`, branch `main`.
 - **Ride time is corrected, not GraphHopper's (ADR-045, 2026-11-06).** The engine reports free-flow:
   posted limit, no turn costs in the graph, no traffic data. Measured 36.6 mph against Beeline's
@@ -364,6 +383,15 @@ Principles that constrain every design choice here:
   from the one canonical path; TestFlight installs the real one into `/Applications` (ADR-032 note).
 - Commit before `make upload-testflight`: a dirty tree makes the scheme stamp build N+1 while the
   Makefile (and `testflight-notes`) expect N.
+- **Nothing else may commit to this repo while a release is being cut.** The build number is
+  `git rev-list --count HEAD`, so *any* commit between the iOS upload and the Catalyst one splits the
+  pair. Seen 2026-12-20: iOS stamped 0.9.0+149, a docs-only commit landed from another session
+  **34 seconds later**, and the Catalyst archive stamped 0.9.0+150 — identical app code, different
+  build numbers, and `testflight-notes` takes a single `--build`. The fix is to re-cut the earlier
+  platform at the new number (an archive is ~90 s) and leave the orphan build in TestFlight; there is
+  no way to delete one. The two uploads already have to run sequentially because they share
+  DerivedData, so the window is a couple of minutes wide and a concurrent agent session is enough to
+  hit it. Check `git rev-list --count HEAD` before *and* after, not just before.
 - `ios/CHANGELOG.md`'s `## [0.1.0]` section is what testers read, and ASC truncates What to Test at
   **4000 characters** (the script warns). It crossed that between builds 74 and 76 and reached 4874
   by build 97, so for twenty-odd builds the oldest entries were being dropped silently. Pruned back
