@@ -14,15 +14,17 @@ quick way plus however long you'll spend on better roads. For the trips that are
 Quoted times allow for the signals, junctions and tight corners on the roads it actually picked
 rather than the free-flow figure most planners show — about a sixth more on a rural ride, closer to
 a third through town (ADR-045). Status: routing engine and API running in-house; app v0.9.0 on
-TestFlight for iPhone, iPad and Mac as "Serpentine EV". The **public beta (build 150) was submitted
-for Beta App Review on 2026-12-20** and the join link stays closed — Apple answers it with "this beta
-isn't accepting any new testers right now" — until that approves. Testing needs Apple's free
+TestFlight for iPhone, iPad and Mac as "Serpentine EV". The **public beta is open**: build 150 was
+approved by Beta App Review on 2026-12-21 for both iOS and Mac, and the join link
+<https://testflight.apple.com/join/rDqaJ2Q1> is live and serving it, capped at 50 testers. Testing
+needs Apple's free
 **TestFlight** app and **iOS 18.4 or later** (so an iPhone XR/XS or newer that has actually been
 updated); a tester whose device misses that is refused at the invitation and told nothing about why,
 so the requirement has to travel with the link. Each build tests for 90 days from upload. Product page: <https://serpentine.phfactor.net/v1/about>; support:
 <https://serpentine.phfactor.net/v1/support>; privacy policy: <https://serpentine.phfactor.net/v1/privacy>. `serpentine-api` plans
-point-to-point rides, scored loops and out-and-backs with charge stops (plus backup chargers) and an
-Apple Maps handoff; try it at
+point-to-point rides, scored loops and out-and-backs with charge stops (plus backup chargers) and a
+handoff to Apple Maps or Google Maps — Apple takes ten waypoints to Google's nine, so it holds the
+ride to the planned roads a little more tightly; try it at
 <https://serpentine.phfactor.net/v1/>.
 
 - `FEASIBILITY.md` — market survey, technical feasibility, costs, risks, sources (Sept 2026, competitor
