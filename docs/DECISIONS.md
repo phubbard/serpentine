@@ -2111,3 +2111,77 @@ drafting, and no change to the climb and descent constants, which this ride foun
 designed (+422 m / −461 m netted +0.31 kWh, positive despite net descent, because climb costs four
 times what regen returns). `aeroSpeedFactor` rests on one ride and should be the first thing a
 second highway ride revisits.
+
+## ADR-055 · 2026-12-21 · Another way there: A→B picks among real alternatives, not a tightened cost
+
+A beta tester reported that "Go somewhere" returns the same ride no matter how the controls are set.
+Investigating it turned up one bug of ours and one structural limit that has been there since A→B
+shipped.
+
+**The bug.** With "Just get me there" on, `normalize` nils `twistiness` out ("skips the curvy
+machinery", `plan.go`) and `cacheKey` is hashed *afterwards*, so every slider position mapped to one
+cache entry: twistiness 0.1 and 0.9 both returned plan `084d102235`, the same stored object. The
+slider sat outside the `if !planner.directRoute` block that already hides "Extra time". Fixed by
+hiding it; that is a UI defect, not this decision.
+
+**The limit, which is the real subject.** Twistiness barely moves a point-to-point route at any
+scale, because a per-request custom model may only *tighten* under LM (ADR-009): it can penalise
+straight roads, never reward curvy ones, so between two fixed endpoints the argmin usually does not
+shift. Measured Clairemont → Ramona, ~50 km: twistiness 0.1 and 0.9 return identical routes, and with
+45 minutes allowed the server reports `{"twistiness": 0.9, "fits": true, "extra_s": 0}` — it applied
+the full value, confirmed it fit, and the optimum did not move. ADR-047 measured the same for the
+detour budget ("offered 45 min it spent 0.0/2.8/0.8"); this is that 0.0 at a different scale. The
+`detourSteps` ladder in `atob.go` is therefore stepping between models that mostly return one path.
+
+**The decision: ask GraphHopper for alternative paths and score them, rather than bending the cost
+function and hoping the shortest path moves.** `algorithm=alternative_route` works under Landmarks —
+GraphHopper's own error message lists it as one of the three LM-compatible algorithms — but it is
+useless at its defaults, and the reason is one undocumented-in-our-notes knob:
+
+| `alternative_route.max_exploration_factor` | paths | time |
+|---|---|---|
+| 1.2 (near default) | **1** | 131 ms |
+| **1.5** | **3** | **161 ms** |
+| 2.0 | 3 | 248 ms |
+| 3.0 | 3 | 380 ms |
+
+Below ~1.5 it silently returns a single path and looks like "there are no alternatives here". That is
+what made this look impossible: `alternative_route` with `max_weight_factor` and `max_share_factor`
+alone returns one path even for **San Diego → Los Angeles**, where I-5 and I-15 are both obvious.
+Nothing errors; you simply get one route. Above 1.5 the extra exploration buys no extra paths on this
+pair, only latency, so 1.5 is the setting.
+
+**What the alternatives are worth**, Clairemont → Ramona, `max_paths=3`, `max_weight_factor=1.8`,
+`max_share_factor=0.5`:
+
+| path | distance | time | curvy share | dominant class |
+|---|---|---|---|---|
+| 0 (what we return today) | 49.7 km | 46 min | **2.0 %** | primary |
+| 1 | 62.8 km | 58 min | 1.7 % | primary |
+| 2 | 62.3 km | 61 min | **21.4 %** | **secondary**, tertiary |
+
+Path 2 is ten times curvier than the one the app returns, for 12.6 km and 15 minutes — exactly the
+ride this product exists to find, and today's A→B can never offer it, at any slider setting. Note
+that path 1 is longer *and* straighter: alternatives must be **scored, never ranked by distance**, so
+this reuses `score.go` rather than inventing a second notion of a good ride.
+
+**Consequence: the detour budget finally means something.** `max_extra_s` stops being a knob that
+cannot act and becomes the filter that chooses among real candidates — score the alternatives, keep
+those within `fastest_s + max_extra_s`, return the best-scoring one. `detourSteps` and the
+tighten-and-hope ladder go away for the alternatives path; `twistiness` becomes the weighting in the
+score rather than a multiplier we hope changes the argmin.
+
+**Costs and risks.** Three paths instead of one is ~160 ms against ~130, so this is cheaper than the
+up-to-four sequential routes `detourSteps` can already cost today. `alternative_route` is not
+available for the `direct` style and must not be: the errand ride's whole point is not detouring.
+`max_share_factor=0.5` lets alternatives overlap by half, which on a short urban ride will often
+still yield one path — the 4-mile Jacobs Hall case that started this has no alternative to find, and
+no amount of exploration invents one. The honest UI consequence is that "Go somewhere" over a few
+miles will keep returning one route, and the app should stop implying otherwise.
+
+**Not done, and deliberately.** No change to loops or out-and-backs: `round_trip` already generates
+and scores several candidates, which is this same principle, and ADR-048's named turnaround is
+deterministic *by design* so "another one" cannot differ. No re-import — this is per-request, so
+ADR-009's 63-minute penalty does not apply. No change to the base profile. The ADR-047 `ghPath`
+stitch stays unbuilt and is now probably unnecessary for A→B, though it is still the only answer for
+the errand ride's "fun half".

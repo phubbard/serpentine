@@ -61,7 +61,7 @@ ride to the planned roads a little more tightly; try it at
 - `sync.md` — cross-platform parity matrix with the Android client, and the shared notes each side
   owes the other (`android-port-brief.md` beside it is the retired pre-port scoping doc, kept as
   history)
-- `docs/` — roadmap, decisions (ADR-001..054, including what the charging research found and what it
+- `docs/` — roadmap, decisions (ADR-001..055, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
   estimates of, and what two logged rides measured them at — between them they condemned the
   straight-line consumption curve, which ADR-054 replaced with aerodynamic drag), `privacy-label.md` (the App
