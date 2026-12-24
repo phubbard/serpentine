@@ -54,7 +54,11 @@ enum Heading: Double, CaseIterable, Identifiable {
 @MainActor @Observable
 final class Planner {
     var mode: RideMode = .loop
-    var budget: RideBudget = .distance
+    /// Time, not distance. A rider has an afternoon far more often than they have 150 km in mind,
+    /// and the question "how long do you want to be out?" is the one they can answer without doing
+    /// arithmetic — 120 km means nothing until you know how twisty it is, and on these roads the
+    /// answer is "slower than you think" (ADR-045 measured the gap at a sixth to a third).
+    var budget: RideBudget = .time
     var distanceKm: Double = 150
     var durationMin: Double = 120
     var twistiness: Double = 0.5

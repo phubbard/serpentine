@@ -7,7 +7,8 @@ ads and no analytics — donation-supported (ADR-044). The app sends its build n
 install number it invents itself, used to rate-limit and nothing else (ADR-053); the
 [privacy policy](https://serpentine.phfactor.net/v1/privacy) says exactly what that is and is not.
 
-Plan by distance, by the time you have ("two hours on Saturday"), by naming where you're going
+Plan by the time you have ("two hours on Saturday") — the question a rider can answer without
+doing arithmetic, and the default — or by distance, by naming where you're going
 ("Julian and back", and it finds a different way home), or A→B with a detour budget — the
 quick way plus however long you'll spend on better roads. For the trips that aren't about riding
 (the helmet shop, the dealer), "just get me there" takes the freeway and still plans the charging.

@@ -65,6 +65,7 @@ private func fixture(_ name: String) throws -> PlanResult {
     let p = Planner()
     #expect(p.request(seed: 1) == nil, "no start, no request")
     p.start = StartPoint(name: "Ramona", coordinate: [-116.868, 33.042].coordinate)
+    p.budget = .distance // stated, not inherited: the default is time
     p.distanceKm = 200
     p.heading = .east
     let r = p.request(seed: 5)
@@ -354,6 +355,7 @@ final class NoStopsGPXProtocol: URLProtocol, @unchecked Sendable {
     let p = Planner()
     p.start = StartPoint(name: "Clairemont", coordinate: [-117.2116, 32.867].coordinate)
     p.mode = .outAndBack
+    p.budget = .distance // stated, not inherited: the default is time (this test is about distance)
     p.distanceKm = 200
     p.heading = .east
 
@@ -389,6 +391,7 @@ final class NoStopsGPXProtocol: URLProtocol, @unchecked Sendable {
     // The same property feeds both modes so switching keeps the place, but each sends its own
     // field: a loop has no far end, and A-to-B ends there rather than turning round.
     p.mode = .loop
+    p.budget = .distance // so distanceM is the field in play; the default budget is time
     let loop = try #require(p.request(seed: 1))
     #expect(loop.turnaround == nil && loop.end == nil && loop.distanceM != nil)
 
