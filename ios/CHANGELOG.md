@@ -19,12 +19,13 @@ This is the first public beta. Everything below works; please tell me what doesn
   the Million Dollar Highway, the Beartooth and five more. Two taps from opening the app to a real
   planned ride, built exactly the way your own rides are.
 
-- **Plan a loop.** Say roughly how far, or how long you've got, and it finds a route that leaves
-  from where you are and brings you back the interesting way. Don't like it? "Another one" gives
-  you a different ride.
+- **Plan a loop.** Say how long you've got — an afternoon, two hours — or set a distance instead,
+  and it finds a route that leaves from where you are and brings you back the interesting way.
+  Don't like it? "Another one" gives you a different ride.
 
 - **Ride somewhere and back.** Name a place and it finds the good roads out and a genuinely
-  different way home, instead of sending you down the same road twice.
+  different way home, instead of sending you down the same road twice. Where there's more than one
+  good way there, "Another" shows you the next one.
 
 **Also in here**
 
@@ -36,6 +37,9 @@ This is the first public beta. Everything below works; please tell me what doesn
 - Find a charger when you are low, ranked by how much of the pack it costs to reach each one.
 - Pause a ride, take a detour, carry on with the rest.
 - Save a ride, rate it, note what it was like, see when you last rode it.
+- Going somewhere specific? The twistiness control now picks between real alternative routes, so
+  turning it up genuinely spends time on better roads rather than nudging the same one.
+- Hand off to Apple Maps for voice navigation, or to Google Maps if that's where you live.
 - Send the route to a Beeline or any GPS as GPX. On the Mac, Save GPX to a folder.
 - Runs on iPhone, iPad and Mac.
 
