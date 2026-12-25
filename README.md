@@ -68,6 +68,9 @@ offering a button that returns the ride already on screen.
 - `sync.md` — cross-platform parity matrix with the Android client, and the shared notes each side
   owes the other (`android-port-brief.md` beside it is the retired pre-port scoping doc, kept as
   history)
+- `marketing/` — print-ready collateral: a 4x6in dealer-counter card carrying the TestFlight QR and,
+  beside it, the requirements a rider needs before the link is any use (iOS 18.4, Apple's TestFlight
+  app), because whoever scans it is standing in a shop with nobody to ask
 - `docs/` — roadmap, decisions (ADR-001..055, including what the charging research found and what it
   rules out), API contract, `calibration.md` (what the time and energy constants are still
   estimates of, and what two logged rides measured them at — between them they condemned the

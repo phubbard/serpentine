@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Serpentine — dealer card</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --mid: #5f5f66; --faint: #a0a0a8;
+    --paper: #f6f5f2; --rule: #e3e1db; --orange: #e8742c; --teal: #3fb59c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ececef;
+         font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  .sheet { width: 4in; height: 6in; background: var(--paper); color: var(--ink);
+           margin: 18px auto; padding: 0.30in 0.32in 0.20in;
+           display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .sheet::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px;
+                   background: linear-gradient(90deg, var(--orange), var(--teal)); }
+  h1 { font-size: 24pt; letter-spacing: -0.5pt; margin: 3pt 0 0; font-weight: 700; }
+  .tag { font-size: 9.6pt; color: var(--mid); margin: 3pt 0 0; line-height: 1.33; }
+  .qrwrap { text-align: center; margin: 9pt 0 0; }
+  .qrwrap img { width: 1.58in; height: 1.58in; display: block; margin: 0 auto;
+                image-rendering: pixelated; }
+  .scan { font-size: 10pt; font-weight: 600; margin: 6pt 0 0; }
+  .scan span { color: var(--orange); }
+  ul { margin: 9pt 0 0; padding: 0; list-style: none; }
+  li { font-size: 9pt; line-height: 1.52; padding-left: 12pt; position: relative; color: var(--ink); }
+  li::before { content: "—"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+  .free { margin: 9pt 0 0; font-size: 10pt; font-weight: 700; }
+  .free em { font-style: normal; font-weight: 400; color: var(--mid); font-size: 8.8pt;
+             display: block; margin-top: 2pt; line-height: 1.38; }
+  .foot { margin-top: auto; border-top: 1px solid var(--rule); padding-top: 6pt; }
+  .req { font-size: 8.2pt; color: var(--mid); line-height: 1.45; }
+  .req b { color: var(--ink); }
+  .beta { font-size: 8.2pt; color: var(--mid); line-height: 1.42; margin-top: 4pt; }
+  .url { font-size: 8.6pt; color: var(--faint); margin-top: 5pt; letter-spacing: 0.1pt; }
+  @media print {
+    body { background: #fff; }
+    .sheet { margin: 0; page-break-after: always; }
+    @page { size: 4in 6in; margin: 0; }
+  }
+</style>
+<div class="sheet">
+  <h1>Serpentine</h1>
+  <p class="tag">Picks roads worth riding — corners, quiet, moderate limits — and plans
+     the charge stops for an electric motorcycle.</p>
+
+  <div class="qrwrap">
+    <img src="testflight-qr.png" alt="QR code to the TestFlight beta">
+    <p class="scan">Scan with your iPhone camera <span>to join the beta</span></p>
+  </div>
+
+  <ul>
+    <li>Loops and out-and-backs, with a different way home</li>
+    <li>Charge stops planned for your bike</li>
+    <li>Voice nav via Apple Maps, or GPX to a Beeline or GPS</li>
+  </ul>
+
+  <p class="free">Free — and staying free.
+     <em>No subscription, no ads, no account. Nothing is collected about you or where
+     you ride.</em></p>
+
+  <div class="foot">
+    <p class="req">Needs an <b>iPhone on iOS 18.4 or later</b> (iPhone XR / XS or newer)
+       and Apple’s free <b>TestFlight</b> app. Without both, Apple will not let you join.</p>
+    <p class="beta">This is a beta. Charging and range figures are cautious estimates — treat it
+       as a planning tool, not a range guarantee.</p>
+    <p class="url">serpentine.phfactor.net</p>
+  </div>
+</div>
