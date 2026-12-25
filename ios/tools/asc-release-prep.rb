@@ -149,7 +149,12 @@ def api(method, path, body: nil, allow_failure: false)
     req.body = JSON.dump(body)
   end
   res = http.request(req)
-  return res.body.empty? ? {} : JSON.parse(res.body) if res.code.to_i.between?(200, 299)
+  # A 204 (PATCH to a relationship) has no body at all, so res.body is nil, not "".
+  # Returning {} for both is right: callers check the HTTP result, not the payload.
+  if res.code.to_i.between?(200, 299)
+    return {} if res.body.nil? || res.body.empty?
+    return JSON.parse(res.body)
+  end
 
   detail = begin
     JSON.parse(res.body)['errors'].map { |e| "#{e['title']}: #{e['detail']}" }.join('; ')
