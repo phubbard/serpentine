@@ -27,7 +27,7 @@ stops, named turnarounds, demo rides, the separated export help, 0.9.0): the who
 better on Android, plus the Play listing text, Data safety answers and store screenshots under
 `docs/play/`. Nothing is on Play yet, so the Android column still has no ✅.
 
-**ADR-053's three client headers landed on Android on 2026-12-20** (build, marketing version and a
+**Android caught up with ADR-055 on 2026-12-24** (`variant` / `ways_found`, "Another" following the plan, time as the default budget; the Google Maps handoff was always the Android one). **ADR-053's three client headers landed on Android on 2026-12-20** (build, marketing version and a
 per-install UUID kept in `SharedPreferences`, sent on `/v1/plan` and `/v1/reach` only, from
 Android build 18), and the install id is declared in `docs/play/data-safety.md` under "Device or
 other IDs". The typeable garage and the two server ceilings on consumption and AC rate came across
@@ -77,9 +77,11 @@ question to [Open questions](#open-questions).
 | Plan by time ("two hours on Saturday") | ✅ | 🟡 | `duration_s` (ADR-018). Server does the speed guessing and rescaling. |
 | Ride times allow for signals and corners | ✅ | ✅ | ADR-045 (2026-11-06), server-side: both clients get it for free and **neither should do its own time arithmetic**. `time_s` is already corrected; `free_flow_time_s` and `delay_s` are diagnostics, not for display. |
 | Errand stops the maps app is told to stop at | ✅ | 🟡 | `stops` on `point_to_point` (ADR-047). iOS: "Stops on the way" on Go somewhere, up to 6, reorderable, plus "Finish where I started". Send errands as `stops`, **never** as `via` — via only shapes the route and Apple drives past it. |
-| Twistiness slider | ✅ | 🟡 | 0..1 → per-request custom model server-side. |
+| Twistiness slider | ✅ | 🟡 | 0..1 → per-request custom model server-side; hidden on "Just get me there", where the server nils it before the cache key (ADR-055's bug). Android had that hidden from the start (ADR-031 note). |
 | Direction ("head north") | ✅ | 🟡 | `heading_deg`, or omit for "any". |
 | "Another ride like this" | ✅ | 🟡 | Seed stepping; server plans seeds n and n+1, so the client steps by two. |
+| "Another way there" for a fixed-end ride | ✅ | 🟡 | ADR-055 (2026-12-21; Android 2026-12-24). `variant` steps through the server's scored alternatives where `seed` would be normalised away; the button is shown only when the plan's `ways_found` is above 1, read off the plan, never guessed from the mode. On Android a demo ride re-sends its own catalogue request with the next `variant`, not the form. |
+| Time is the default budget | ✅ | 🟡 | 2026-12-23 (iOS), 2026-12-24 (Android). Distance one tap away; nothing changed on the wire. |
 | Ride a famous road (demo catalogue) | ✅ | 🟡 | `GET /v1/rides` (ADR-043). Both filter on `country` and on the geometry matching the mode. Android: "Ride a famous road" in the Start section, 2026-12-05. |
 | Start from current location | ✅ | 🟡 | iOS CoreLocation; Android the platform `LocationManager` (not Google's fused-location SDK), asking for high accuracy by name. |
 | Start/destination place search | ✅ | 🟡 | iOS `MKLocalSearch`. Android: Google Places SDK (decided 2026-10-05, see Resolved). Rows show name, address and straight-line distance. The search field takes focus the moment the sheet opens (2026-11-03), so the keyboard is up without a second tap — worth mirroring. |
