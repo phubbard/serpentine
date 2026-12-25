@@ -70,6 +70,16 @@ struct RootView: View {
             planner.charging = true
             if ProcessInfo.processInfo.arguments.contains("-outAndBack") { planner.mode = .outAndBack }
             if ProcessInfo.processInfo.arguments.contains("-distanceBudget") { planner.budget = .distance }
+            // -julian is "Julian and back" (ADR-048): a named turnaround from San Diego, which is
+            // the ride the 1.0 product page leads with. It overrides the Ramona defaults above
+            // rather than sitting beside them, so the two cannot half-apply.
+            if ProcessInfo.processInfo.arguments.contains("-julian") {
+                planner.start = StartPoint(name: "Clairemont, San Diego",
+                                           coordinate: CLLocationCoordinate2D(latitude: 32.867, longitude: -117.2116))
+                planner.mode = .outAndBack
+                planner.destination = StartPoint(name: "Julian, CA",
+                                                 coordinate: CLLocationCoordinate2D(latitude: 33.0786, longitude: -116.6017))
+            }
             // -formOnly stops short of planning, so the plan form itself can be captured with a
             // start and charging already chosen. A fresh install shows "No start chosen" with
             // charging off: an honest first-run state, and a poor screenshot.

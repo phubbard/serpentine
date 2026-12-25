@@ -16,10 +16,10 @@ Quoted times allow for the signals, junctions and tight corners on the roads it 
 rather than the free-flow figure most planners show — about a sixth more on a rural ride, closer to
 a third through town (ADR-045). Status: routing engine and API running in-house; app v0.9.0 on
 TestFlight for iPhone, iPad and Mac as "Serpentine EV". The 1.0.0 App Store records for both
-platforms are prepared and point at build 162 — Navigation + Travel, review contact, age rating, and
-an App Privacy declaration published 2026-12-08 (three types, none linked to identity: the ADR-053
-install id, precise location for "start from here", and place search). What is left there is the
-Submit button. The **public beta is open** and the join
+platforms were submitted for App Store review on 2026-12-25, pointing at build 162 — Navigation +
+Travel, review contact, age rating, copyright, and an App Privacy declaration published 2026-12-08
+(three types, none linked to identity: the ADR-053 install id, precise location for "start from
+here", and place search). The **public beta is open** and the join
 link <https://testflight.apple.com/join/rDqaJ2Q1> is live, capped at 50 testers. Build 150 opened it
 on 2026-12-21; build 162 followed on 2026-12-24 — approved for iOS, awaiting Beta App Review on Mac. Testing
 needs Apple's free

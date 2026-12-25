@@ -55,7 +55,7 @@ API_HOST = 'api.appstoreconnect.apple.com'
 APP_ID   = '6813768490' # Serpentine EV
 HERE     = File.expand_path('..', __dir__)
 
-OPS = %w[review-details age-rating secondary-category attach-build version-string].freeze
+OPS = %w[review-details age-rating secondary-category attach-build version-string copyright].freeze
 
 opts = {
   apply: false,
@@ -86,6 +86,7 @@ OptionParser.new do |o|
   o.on('--only OP', "one of: #{OPS.join(', ')}") { |v| opts[:only] = v }
   o.on('--build N', 'build number to attach to the 1.0 records') { |v| opts[:build] = v }
   o.on('--version V', 'set the version string (e.g. 1.0.0 — ADR-052)') { |v| opts[:version] = v }
+  o.on('--copyright C', 'e.g. "2026 Paul Hubbard" (blocks Add for Review while empty)') { |v| opts[:copyright] = v }
   o.on('--secondary-category C', 'e.g. TRAVEL, SPORTS, HEALTH_AND_FITNESS') { |v| opts[:secondary] = v }
   o.on('--shared-location BOOL', 'age rating: shares location with other users') { |v| opts[:shared_location] = (v == 'true') }
   o.on('--dating BOOL', 'age rating: dating and relationships features') { |v| opts[:dating] = (v == 'true') }
@@ -187,7 +188,7 @@ def run?(op) = OPTS[:only].nil? || OPTS[:only] == op
 # Load the 1.0 version records
 # ---------------------------------------------------------------------
 versions = api(:get, "/v1/apps/#{APP_ID}/appStoreVersions?limit=10")['data'].map do |v|
-  { id: v['id'], platform: v['attributes']['platform'],
+  { id: v['id'], platform: v['attributes']['platform'], copyright: v['attributes']['copyright'],
     version: v['attributes']['versionString'], state: v['attributes']['appStoreState'] }
 end
 editable = versions.select { |v| v[:state] == 'PREPARE_FOR_SUBMISSION' }
@@ -375,6 +376,35 @@ if run?('version-string')
           body: { data: { type: 'appStoreVersions', id: v[:id],
                           attributes: { versionString: opts[:version] } } })
       ok "#{v[:platform]}: set to #{opts[:version]}"
+    end
+  end
+end
+
+# ---------------------------------------------------------------------
+# 6. Copyright
+# ---------------------------------------------------------------------
+# ASC refuses "Add for Review" without this and reports it as a page error
+# rather than pointing at the field, which in the current layout is on the
+# version's own record (appStoreVersions.copyright) and surfaced under
+# General -> App Information, not on the product-page editor where the error
+# appears. Apple's convention is "<year> <rights holder>", no (c) symbol.
+if run?('copyright')
+  head 'Copyright'
+  want = OPTS[:copyright]
+  if want.nil?
+    editable.each { |v| skip "#{v[:platform]}: #{v[:copyright] || '(unset — this blocks Add for Review)'}" }
+    warn! 'no --copyright given. Apple wants "<year> <rights holder>", e.g. "2026 Paul Hubbard".' if editable.any? { |v| v[:copyright].nil? }
+  else
+    editable.each do |v|
+      if v[:copyright] == want
+        skip "#{v[:platform]}: already #{want.inspect}"
+        next
+      end
+      change "#{v[:platform]} copyright", v[:copyright], want.inspect
+      next if DRY
+      api(:patch, "/v1/appStoreVersions/#{v[:id]}",
+          body: { data: { type: 'appStoreVersions', id: v[:id], attributes: { copyright: want } } })
+      ok "#{v[:platform]}: set"
     end
   end
 end
