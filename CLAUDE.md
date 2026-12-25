@@ -402,7 +402,15 @@ Principles that constrain every design choice here:
   clearing them means deleting the artifacts too. `make -C ios run-mac` launches the dev Mac build
   from the one canonical path; TestFlight installs the real one into `/Applications` (ADR-032 note).
 - Commit before `make upload-testflight`: a dirty tree makes the scheme stamp build N+1 while the
-  Makefile (and `testflight-notes`) expect N.
+  Makefile (and `testflight-notes`) expect N. **"Dirty" means `git status --porcelain`, which counts
+  untracked files** — `project.yml` runs exactly that and adds 1. Measured 2026-12-24: two untracked
+  files that had been sitting there all session (`marketing/`, `ios/tools/make-qr.swift`) made a
+  clean-looking tree stamp **162** when `git rev-list --count HEAD` said 161, and `testflight-notes`
+  then polled 21 minutes for a build that was never going to exist before failing. Reading
+  `git status --short` and seeing only `??` lines is *not* a clean tree for this purpose. Both
+  platforms get the same wrong number, so the pair stays intact — the fix is to pass the real number
+  (`make testflight-notes BUILD_NUMBER=162`), not to re-cut. Check ASC for what actually landed
+  (`/v1/builds?filter[app]=…&sort=-uploadedDate`) rather than assuming the Makefile's arithmetic won.
 - **Nothing else may commit to this repo while a release is being cut.** The build number is
   `git rev-list --count HEAD`, so *any* commit between the iOS upload and the Catalyst one splits the
   pair. Seen 2026-12-20: iOS stamped 0.9.0+149, a docs-only commit landed from another session
