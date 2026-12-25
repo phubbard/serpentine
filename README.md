@@ -68,6 +68,11 @@ offering a button that returns the ride already on screen.
 - `sync.md` — cross-platform parity matrix with the Android client, and the shared notes each side
   owes the other (`android-port-brief.md` beside it is the retired pre-port scoping doc, kept as
   history)
+- `ios/tools/asc-release-prep.rb` (`make -C ios release-prep`) — fills the App Store Connect fields
+  that gate a 1.0 submission: review contact details, the answerable age-rating questions, secondary
+  category, which build the 1.0 records point at, the version string. Dry run unless `APPLY=1`, and
+  idempotent, because it edits a live listing. App Privacy stays manual (not in the v1 API at all),
+  and so does pressing Submit
 - `marketing/` — print-ready collateral: a 4x6in dealer-counter card carrying the TestFlight QR and,
   beside it, the requirements a rider needs before the link is any use (iOS 18.4, Apple's TestFlight
   app), because whoever scans it is standing in a shop with nobody to ask

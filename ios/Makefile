@@ -188,6 +188,14 @@ testflight-notes: verify-testflight
 	    --min-builds "$(MIN_BUILDS)" $(if $(strip $(TESTFLIGHT_GROUPS)),--groups "$(TESTFLIGHT_GROUPS)",) \
 	    --changelog CHANGELOG.md
 
+# App Store (not TestFlight) release prep: the 1.0 listing fields that can be
+# scripted. DRY RUN unless APPLY=1 — it edits a live store listing. App Privacy
+# and the Submit button stay manual on purpose; the script says why.
+#   make release-prep
+#   make release-prep ARGS="--build 162 --version 1.0.0" APPLY=1
+release-prep:
+	@ruby tools/asc-release-prep.rb $(if $(APPLY),--apply,) $(ARGS)
+
 testflight-groups:
 	@ruby tools/set-testflight-notes.rb --key-id "$(APP_STORE_KEY_ID)" --issuer "$(APP_STORE_ISSUER_ID)" \
 	    --bundle-id "$(APP_BUNDLE_ID)" --list-groups
